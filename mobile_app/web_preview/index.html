@@ -1,0 +1,4644 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>野球 AI 剪辑</title>
+  <style>
+    :root {
+      --bg-canvas: #0D0E11;
+      --bg-surface: #14161B;
+      --bg-elevated: #1C1F26;
+      --court-floor: #161920;
+      --court-paint: #1E222B;
+      --court-line: #E2E6EE;
+      --hairline: rgba(255, 255, 255, 0.09);
+      --hairline-strong: rgba(255, 255, 255, 0.16);
+
+      --ink: #F6F7F9;
+      --ink-muted: #9AA1AE;
+
+      --accent: #EA580C;
+      --accent-hover: #FB923C;
+      --sem-rebound: #38BDF8;
+      --sem-assist: #34D399;
+      --sem-miss: #F43F5E;
+
+      --font-sans: "Inter", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --text-lg: 18px;
+      --text-base: 14px;
+      --text-sm: 13px;
+
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur: 160ms;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100%;
+      height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: var(--text-base);
+      line-height: 1.45;
+      overflow: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lbl-short {
+      display: none;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Single-Line Desktop & Mobile Top Navigation Header                  */
+    /* ------------------------------------------------------------------ */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    .app-header {
+      height: 54px;
+      background-color: var(--bg-canvas);
+      border-bottom: 1px solid var(--hairline);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .brand-wordmark {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .project-select {
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      max-width: 190px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color var(--dur) var(--ease);
+    }
+    .project-select:focus {
+      border-color: var(--accent);
+    }
+
+    /* Connected Segmented Controls */
+    .segmented {
+      display: inline-flex;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--hairline);
+      border-radius: 7px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: none;
+      border-right: 1px solid var(--hairline);
+      background-color: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 6px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+    }
+    .segmented button:last-child {
+      border-right: none;
+    }
+    .segmented button:hover {
+      color: var(--ink);
+    }
+    .segmented button.active {
+      background-color: var(--bg-elevated);
+      color: var(--ink);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .server-note {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .cta-primary {
+      appearance: none;
+      border: none;
+      background-color: var(--accent);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      padding: 8px 15px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+    }
+    .cta-primary:hover {
+      background-color: var(--accent-hover);
+      color: var(--bg-canvas);
+    }
+    .cta-primary:active {
+      transform: translateY(1px);
+    }
+    .cta-primary:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .btn-outline {
+      appearance: none;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+    }
+    .btn-outline:hover {
+      border-color: var(--accent);
+      background-color: var(--bg-elevated);
+    }
+    .btn-outline:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .btn-import {
+      appearance: none;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+    }
+    .btn-import:hover {
+      border-color: var(--accent);
+      color: var(--accent-hover);
+    }
+    .btn-import:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .empty-stage-guide {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      padding: 20px 16px;
+      background-color: var(--bg-surface);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+    }
+    .empty-stage-guide.active {
+      display: flex;
+    }
+    .empty-stage-title {
+      margin: 0;
+      font-size: var(--text-base);
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .empty-stage-sub {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      max-width: 280px;
+    }
+    .empty-stage-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .notice-strip {
+      border-left: 3px solid var(--sem-assist);
+      background-color: var(--bg-surface);
+      padding: 10px 12px;
+      font-size: var(--text-sm);
+      color: var(--ink);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Main Workspace Views                                                */
+    /* ------------------------------------------------------------------ */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      max-width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .view-pane {
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .view-pane.active {
+      display: flex;
+    }
+
+    /* View 1: Calm 1-2-3 Hierarchy 9:16 Workbench */
+    .preview-workbench {
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 16px 24px;
+      overflow: hidden;
+    }
+
+    .stage-9x16 {
+      position: relative;
+      height: min(calc(100dvh - 86px), 840px);
+      width: min(100%, calc(min(calc(100dvh - 86px), 840px) * 9 / 16));
+      aspect-ratio: 9 / 16;
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* #1 Hero Real Video (~45% height, flush cover framing, zero black bars) */
+    .video-panel {
+      position: relative;
+      width: 100%;
+      flex: 0 0 45%;
+      min-height: 0;
+      background-color: #090A0D;
+      overflow: hidden;
+    }
+
+    #sourceVideo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    #arCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      display: block;
+    }
+
+    .editorial-toast {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background-color: rgba(13, 14, 17, 0.88);
+      border-left: 3px solid var(--accent);
+      padding: 6px 11px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      max-width: 78%;
+      opacity: 0;
+      transform: translateX(12px);
+      pointer-events: none;
+      transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+      z-index: 4;
+    }
+    .editorial-toast.visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .toast-kind {
+      font-size: var(--text-sm);
+      font-weight: 800;
+      color: var(--accent-hover);
+      white-space: nowrap;
+    }
+
+    .toast-detail {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Quiet Single-Line Divider Strip */
+    .status-strip {
+      height: 34px;
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .status-left,
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .game-label {
+      font-size: var(--text-sm);
+      font-weight: 800;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .clock-text {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .focus-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--accent-hover);
+      flex-shrink: 0;
+    }
+
+    .focus-text {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rule-note {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    /* Calm 2-Pane Lower Split (50/50 separated by 1px vertical hairline) */
+    .lower-split {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 50fr) minmax(0, 50fr);
+      overflow: hidden;
+    }
+
+    .court-col {
+      min-width: 0;
+      min-height: 0;
+      background-color: var(--bg-canvas);
+      padding: 10px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+
+    .col-title {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    #courtCanvas {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: block;
+      cursor: pointer;
+    }
+
+    .court-caption {
+      margin-top: 6px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+
+    /* Bottom-Right: ONE Clean Live Stats Table */
+    .stats-col {
+      min-width: 0;
+      min-height: 0;
+      background-color: var(--bg-surface);
+      border-left: 1px solid var(--hairline);
+      padding: 10px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .scope-toggle button {
+      padding: 3px 8px;
+      font-size: var(--text-sm);
+    }
+
+    /* Compact 1-row focus summary strip (shown ONLY when a player is explicitly selected) */
+    .focus-strip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background-color: var(--bg-elevated);
+      border-left: 3px solid var(--accent);
+      padding: 5px 8px;
+      margin-bottom: 6px;
+      font-size: var(--text-sm);
+      flex-shrink: 0;
+    }
+    .focus-strip.active {
+      display: flex;
+    }
+
+    .focus-strip-text {
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .clear-focus-link {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      cursor: pointer;
+      padding: 0 2px;
+      flex-shrink: 0;
+      transition: color var(--dur) var(--ease);
+    }
+    .clear-focus-link:hover {
+      color: var(--ink);
+    }
+
+    .lb-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 26px 26px 26px;
+      gap: 2px;
+      align-items: center;
+      padding: 5px 4px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+    .lb-head span {
+      white-space: nowrap;
+    }
+    .lb-head span:not(:first-child) {
+      text-align: right;
+    }
+
+    .lb-body {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .lb-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 26px 26px 26px;
+      gap: 2px;
+      align-items: center;
+      padding: 7px 4px 7px 5px;
+      border-bottom: 1px solid var(--hairline);
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      font-size: var(--text-sm);
+      transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+    }
+    .lb-row:hover {
+      background-color: rgba(255, 255, 255, 0.03);
+    }
+    .lb-row.selected {
+      background-color: var(--bg-elevated);
+      border-left-color: var(--accent);
+    }
+
+    .lb-player {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .player-swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .lb-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .lb-cell {
+      text-align: right;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .lb-cell.pts {
+      font-weight: 800;
+      color: var(--accent-hover);
+    }
+
+    /* Quiet 2-line Latest Record Footer */
+    .latest-footer {
+      border-top: 1px solid var(--hairline);
+      padding-top: 6px;
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+
+    .latest-title {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+
+    .feed-row {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      padding: 3px 0;
+      cursor: pointer;
+      font-size: var(--text-sm);
+      transition: color var(--dur) var(--ease);
+    }
+    .feed-row:hover .feed-desc {
+      color: var(--accent-hover);
+    }
+
+    .feed-kind {
+      width: 24px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .feed-desc {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+
+    .feed-time {
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    /* Mobile-only compact scrubber bar inside 9:16 stage */
+    .mobile-scrub-bar {
+      display: none;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--hairline);
+      padding: 6px 10px;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .mobile-scrub-bar input[type="range"] {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 0;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Minimalist Desktop Side Control Rail                                */
+    /* ------------------------------------------------------------------ */
+    .control-rail {
+      width: 280px;
+      max-height: min(calc(100dvh - 86px), 840px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 4px 0;
+      flex-shrink: 0;
+    }
+
+    .rail-section {
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rail-section:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .rail-heading {
+      margin: 0;
+      font-size: var(--text-base);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .playback-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .play-toggle {
+      appearance: none;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      font-size: var(--text-base);
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+    }
+    .play-toggle:hover {
+      background-color: var(--bg-elevated);
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .rail-segmented {
+      width: 100%;
+    }
+    .rail-segmented button {
+      flex: 1;
+      padding: 7px 8px;
+    }
+
+    .roster-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .roster-item {
+      appearance: none;
+      border: none;
+      border-bottom: 1px solid var(--hairline);
+      border-left: 3px solid transparent;
+      background-color: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      padding: 8px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+    }
+    .roster-item:hover {
+      background-color: rgba(255, 255, 255, 0.03);
+    }
+    .roster-item.active {
+      background-color: var(--bg-elevated);
+      border-left-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .roster-item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .roster-item-meta {
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+    }
+
+    .clock-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+    .clock-row strong {
+      color: var(--ink);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* View 2: Oblique Free-Point Calibration Studio                       */
+    /* ------------------------------------------------------------------ */
+    .calib-studio {
+      padding: 20px 28px;
+      gap: 24px;
+      overflow-y: auto;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .calib-left {
+      flex: 1.35;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .calib-right {
+      flex: 1;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .studio-title {
+      margin: 0;
+      font-size: var(--text-lg);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .studio-sub {
+      margin: 4px 0 0;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .calib-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .text-action {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+      transition: color var(--dur) var(--ease);
+    }
+    .text-action:hover {
+      color: var(--ink);
+    }
+    .text-action.accent {
+      color: var(--accent-hover);
+    }
+    .text-action.danger {
+      color: var(--sem-miss);
+    }
+
+    .calib-canvas {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 8px;
+      cursor: crosshair;
+      display: block;
+    }
+
+    .picker-canvas {
+      width: 100%;
+      aspect-ratio: 15 / 14;
+      max-height: 360px;
+      background-color: var(--court-floor);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 8px;
+      cursor: pointer;
+      display: block;
+    }
+
+    /* notice-strip base defined above */
+    .notice-strip.warn {
+      border-left-color: var(--accent-hover);
+    }
+    .notice-strip.err {
+      border-left-color: var(--sem-miss);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* View 3: Two-Stage Post-Scan Player Confirmation & Arrangement       */
+    /* ------------------------------------------------------------------ */
+    .review-studio {
+      padding: 20px 28px;
+      gap: 28px;
+      overflow-y: auto;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .review-main {
+      flex: 1.45;
+      max-width: 740px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .review-side {
+      flex: 1;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .workflow-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+    }
+
+    .workflow-steps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .wf-step.active {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .wf-arrow {
+      color: var(--ink-muted);
+    }
+
+    .candidate-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .color-group-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 6px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--hairline);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .jersey-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1px solid var(--hairline-strong);
+      flex-shrink: 0;
+    }
+
+    .sort-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Split & Merge Modal */
+    .split-dialog {
+      width: 100%;
+      max-width: min(94vw, 660px);
+      max-height: 88dvh;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .split-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .seg-pane {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .seg-pane.active {
+      display: flex;
+    }
+
+    .leaders-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+      background-color: var(--bg-canvas);
+    }
+
+    .leader-cell {
+      padding: 10px 8px;
+      border-right: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .leader-cell:last-child {
+      border-right: none;
+    }
+    .leader-role {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+    .leader-val {
+      font-size: var(--text-base);
+      font-weight: 800;
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .merge-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+    .merge-table th,
+    .merge-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--hairline);
+      text-align: left;
+    }
+    .merge-table th {
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+    .merge-table th:not(:first-child),
+    .merge-table td:not(:first-child) {
+      text-align: right;
+    }
+
+    .check-project-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 2px;
+      border-bottom: 1px solid var(--hairline);
+      font-size: var(--text-sm);
+      cursor: pointer;
+    }
+    .check-project-row input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .cand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 4px;
+      border-bottom: 1px solid var(--hairline);
+      transition: opacity var(--dur) var(--ease), background-color var(--dur) var(--ease);
+    }
+    .cand-row.excluded {
+      opacity: 0.48;
+    }
+
+    .cand-avatar {
+      position: relative;
+      width: 52px;
+      height: 62px;
+      border-radius: 6px;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--hairline-strong);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--text-sm);
+      font-weight: 800;
+      cursor: zoom-in;
+      transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+    }
+    .cand-avatar:hover {
+      border-color: var(--accent);
+      transform: scale(1.04);
+    }
+    .cand-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .cand-avatar-zoom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(13, 14, 17, 0.78);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      line-height: 16px;
+      pointer-events: none;
+    }
+
+    /* Avatar Zoom Lightbox Modal */
+    .lightbox-dialog {
+      width: auto;
+      max-width: min(92vw, 560px);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .lightbox-dialog.is-sheet {
+      max-width: min(94vw, 820px);
+    }
+
+    .lightbox-stage {
+      background-color: var(--bg-canvas);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      min-width: min(76vw, 320px);
+      min-height: 260px;
+    }
+
+    .lightbox-img {
+      display: block;
+      height: min(60vh, 440px);
+      width: auto;
+      max-width: min(86vw, 520px);
+      object-fit: contain;
+      border-radius: 6px;
+    }
+    .lightbox-img.is-sheet {
+      width: min(88vw, 780px);
+      height: auto;
+      max-height: 74vh;
+      max-width: min(88vw, 780px);
+    }
+
+    .lightbox-fallback {
+      width: 180px;
+      height: 180px;
+      border-radius: 8px;
+      background-color: var(--bg-elevated);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .lightbox-meta {
+      padding: 12px 16px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .lightbox-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-base);
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .lightbox-sub {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .lightbox-footer {
+      padding: 10px 16px 12px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .cand-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .cand-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .color-input {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--hairline-strong);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .cand-name-input {
+      flex: 1;
+      min-width: 96px;
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      outline: none;
+      transition: border-color var(--dur) var(--ease);
+    }
+    .cand-name-input:focus {
+      border-color: var(--accent);
+    }
+
+    .cand-meta {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .cand-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .include-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--text-sm);
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .include-toggle input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .merge-select {
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      outline: none;
+      max-width: 240px;
+    }
+
+    .overlap-warn {
+      border-left: 3px solid var(--sem-miss);
+      background-color: rgba(244, 63, 94, 0.10);
+      color: var(--ink);
+      padding: 5px 9px;
+      font-size: var(--text-sm);
+      border-radius: 0 4px 4px 0;
+    }
+
+    .order-btns {
+      display: inline-flex;
+      gap: 4px;
+      margin-left: auto;
+    }
+
+    .order-btn {
+      appearance: none;
+      border: 1px solid var(--hairline-strong);
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+    }
+    .order-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent-hover);
+    }
+    .order-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .field {
+      width: 100%;
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      outline: none;
+      transition: border-color var(--dur) var(--ease);
+    }
+    .field:focus {
+      border-color: var(--accent);
+    }
+
+    .hairline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--hairline);
+      font-size: var(--text-sm);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background-color: var(--bg-elevated);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--accent);
+      transition: width var(--dur) var(--ease);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Export 9:16 Modal                                                   */
+    /* ------------------------------------------------------------------ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(8, 9, 12, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .modal-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Responsive Mobile Layout (<= 860px & 390x844)                       */
+    /* ------------------------------------------------------------------ */
+    @media (max-width: 860px) {
+      .control-rail {
+        display: none;
+      }
+      .mobile-scrub-bar {
+        display: flex;
+      }
+      .calib-studio,
+      .review-studio {
+        flex-direction: column;
+        padding: 14px 16px;
+        gap: 20px;
+      }
+      .calib-left,
+      .calib-right,
+      .review-main,
+      .review-side {
+        max-width: none;
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .lbl-full,
+      .wordmark-ext,
+      .cta-ext {
+        display: none;
+      }
+      .lbl-short {
+        display: inline;
+      }
+      .app-header {
+        height: 48px;
+        width: 100%;
+        max-width: 100%;
+        padding: 0 8px;
+        gap: 6px;
+        overflow: hidden;
+      }
+      .header-left {
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .brand-wordmark {
+        font-size: 15px;
+      }
+      .btn-import {
+        padding: 4px 6px;
+        font-size: 13px;
+      }
+      .leaders-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .project-select,
+      .server-note {
+        display: none;
+      }
+      .header-right {
+        gap: 6px;
+      }
+      .segmented button {
+        padding: 5px 8px;
+        font-size: 13px;
+      }
+      .cta-primary {
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+      .preview-workbench {
+        padding: 0;
+        width: 100%;
+        max-width: 100%;
+      }
+      .stage-9x16 {
+        width: 100%;
+        max-width: 100%;
+        height: calc(100dvh - 48px);
+        max-height: none;
+        aspect-ratio: auto;
+        border: none;
+        border-radius: 0;
+      }
+      .video-panel {
+        flex: 0 0 43%;
+      }
+      .status-strip {
+        padding: 0 10px;
+        gap: 6px;
+      }
+      .rule-note {
+        display: none;
+      }
+      .lower-split {
+        grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
+      }
+      .court-col {
+        padding: 8px 6px 6px;
+      }
+      .stats-col {
+        padding: 8px 7px 6px;
+      }
+      .scope-toggle button {
+        padding: 3px 6px;
+        font-size: 12px;
+      }
+      .focus-strip {
+        padding: 4px 6px;
+        font-size: 12px;
+      }
+      .lb-head {
+        grid-template-columns: minmax(0, 1fr) 24px 24px 24px;
+        padding: 4px 3px;
+        font-size: 12px;
+      }
+      .lb-row {
+        grid-template-columns: minmax(0, 1fr) 24px 24px 24px;
+        padding: 5px 3px 5px 4px;
+        font-size: 12px;
+      }
+      .latest-title,
+      .feed-row,
+      .court-caption {
+        font-size: 12px;
+      }
+      .mobile-scrub-bar .play-toggle {
+        width: 30px;
+        height: 30px;
+      }
+      .mobile-scrub-bar .segmented button {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Compact Single-Line Top Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <h1 class="brand-wordmark">野球 AI<span class="wordmark-ext"> 剪辑</span></h1>
+      <select class="project-select" id="projectSelect" aria-label="切换比赛项目"></select>
+      <button type="button" class="btn-import" id="importVideoBtn"><span class="lbl-full">+ 导入视频</span><span class="lbl-short">导入</span></button>
+      <button type="button" class="btn-import" id="openSplitMergeBtn"><span class="lbl-full">分段 / 合并</span><span class="lbl-short">分段</span></button>
+      <input type="file" id="uploadVideoInput" accept="video/mp4,video/quicktime,video/*" style="display:none;" />
+    </div>
+
+    <nav class="segmented" aria-label="工作区模式">
+      <button type="button" class="active" data-mode="preview"><span class="lbl-full">分栏预览</span><span class="lbl-short">预览</span></button>
+      <button type="button" data-mode="calibrate"><span class="lbl-full">斜角标定</span><span class="lbl-short">标定</span></button>
+      <button type="button" data-mode="review"><span class="lbl-full">球员确认 / 排布</span><span class="lbl-short">排布</span></button>
+    </nav>
+
+    <div class="header-right">
+      <span class="server-note" id="serverNote">离线演示模式</span>
+      <button type="button" class="cta-primary" id="openExportBtn">导出<span class="cta-ext"> 9:16 视频</span></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+
+    <!-- Mode 1: Calm 1-2-3 9:16 Interactive Split-Screen Workbench -->
+    <section class="view-pane preview-workbench active" id="view-preview">
+
+      <!-- Center 9:16 Mobile Stage -->
+      <div class="stage-9x16">
+        <!-- #1 Hero Real Video (~45% height, clean cover framing) -->
+        <div class="video-panel">
+          <video id="sourceVideo" playsinline muted loop preload="auto"></video>
+          <canvas id="arCanvas"></canvas>
+          <div class="editorial-toast" id="toastBanner" aria-live="polite">
+            <span class="toast-kind tabular" id="toastKind">+2 得分</span>
+            <span class="toast-detail" id="toastDetail">小王</span>
+          </div>
+        </div>
+
+        <!-- #2 Quiet Single-Line Divider -->
+        <div class="status-strip">
+          <div class="status-left">
+            <span class="game-label" id="gameLabel">第 1 场</span>
+            <span class="clock-text tabular" id="clockText">00:00 / 00:24</span>
+          </div>
+          <div class="status-right">
+            <span class="focus-dot" id="focusDot" style="display:none;"></span>
+            <span class="focus-text" id="focusText">全局视角</span>
+            <span class="rule-note" id="ruleNote">1/2分制</span>
+          </div>
+        </div>
+
+        <!-- #3 Calm 2-Pane Lower Split (50/50) -->
+        <div class="lower-split" id="lowerSplit">
+          <!-- Bottom-Left: Pure Zoomed 2D Tactical Half-Court -->
+          <div class="court-col">
+            <div class="col-head">
+              <span class="col-title">2D 战术半场</span>
+            </div>
+            <canvas id="courtCanvas"></canvas>
+            <div class="court-caption" id="courtCaption">等待发球</div>
+          </div>
+
+          <!-- Bottom-Right: ONE Clean Live Stats Table -->
+          <div class="stats-col">
+            <div class="col-head">
+              <span class="col-title">实时技术统计</span>
+              <div class="segmented scope-toggle" role="tablist" aria-label="统计范围">
+                <button type="button" class="active" data-scope="game">本场</button>
+                <button type="button" data-scope="all">累计</button>
+              </div>
+            </div>
+
+            <!-- Compact 1-row focus summary strip (Focus mode ONLY) -->
+            <div class="focus-strip tabular" id="focusStrip">
+              <span class="focus-strip-text" id="focusStripText"></span>
+              <button type="button" class="clear-focus-link" id="clearFocusBtn">取消</button>
+            </div>
+
+            <div class="lb-head">
+              <span>球员</span>
+              <span>分</span>
+              <span>板</span>
+              <span>助</span>
+            </div>
+            <div class="lb-body" id="leaderboard"></div>
+
+            <!-- Quiet 2-line Latest Record Footer -->
+            <div class="latest-footer">
+              <div class="latest-title">最新记录</div>
+              <div id="eventFeed"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clean Empty State when newly uploaded project has no telemetry yet -->
+        <div class="empty-stage-guide" id="emptyStageGuide">
+          <p class="empty-stage-title">已导入原视频，尚未生成战术数据</p>
+          <p class="empty-stage-sub">请先完成 4 点以上球场斜角标定，再运行全帧扫描确认球员并生成 2D 轨迹与统计。</p>
+          <div class="empty-stage-actions">
+            <button type="button" class="cta-primary" id="emptyGoCalibBtn">前往斜角标定</button>
+            <button type="button" class="btn-outline" id="emptyGoScanBtn">前往全帧扫描</button>
+          </div>
+        </div>
+
+        <!-- Mobile-only compact scrubber -->
+        <div class="mobile-scrub-bar">
+          <button type="button" class="play-toggle" id="mobilePlayBtn" aria-label="播放或暂停">❚❚</button>
+          <input type="range" id="mobileScrubber" min="0" max="24" step="0.05" value="0" aria-label="播放进度" />
+          <div class="segmented" id="mobileGameSeg"></div>
+        </div>
+      </div>
+
+      <!-- Minimalist Desktop Side Control Rail -->
+      <aside class="control-rail" aria-label="播放与视角控制">
+        <div class="rail-section">
+          <h2 class="rail-heading">回放控制</h2>
+          <div class="playback-row">
+            <button type="button" class="play-toggle" id="playBtn" aria-label="播放或暂停">❚❚</button>
+            <input type="range" id="scrubber" min="0" max="24" step="0.05" value="0" aria-label="时间轴" />
+          </div>
+          <div class="clock-row tabular">
+            <span>当前时间</span>
+            <strong id="railClock">00:00 / 00:24</strong>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <h2 class="rail-heading">场次切换</h2>
+          <div class="segmented rail-segmented" id="railGameSeg"></div>
+        </div>
+
+        <div class="rail-section">
+          <h2 class="rail-heading">聚焦球员</h2>
+          <div class="roster-list" id="railRoster"></div>
+        </div>
+
+        <div class="rail-section">
+          <h2 class="rail-heading">计分规则</h2>
+          <div class="segmented rail-segmented" id="railRuleSeg">
+            <button type="button" class="active" data-rule="1_2_pickup">1/2分制</button>
+            <button type="button" data-rule="2_3_fiba">2/3分制</button>
+          </div>
+        </div>
+      </aside>
+
+    </section>
+
+    <!-- Mode 2: Oblique Free-Point Calibration Studio -->
+    <section class="view-pane calib-studio" id="view-calibrate">
+      <div class="calib-left">
+        <div>
+          <h2 class="studio-title">斜角自由标定</h2>
+          <p class="studio-sub">支持左侧、正面与右侧斜拍半场机位，在 16 个 FIBA 关键点中任选 4 个以上画面可见点即可完成单应标定。</p>
+        </div>
+
+        <div class="calib-toolbar">
+          <div class="segmented" aria-label="机位视角">
+            <button type="button" class="active" data-cam-view="left">左侧 45°</button>
+            <button type="button" data-cam-view="center">正面中轴</button>
+            <button type="button" data-cam-view="right">右侧 45°</button>
+          </div>
+          <div class="segmented" aria-label="标注模式">
+            <button type="button" class="active" data-calib-mode="points">球场点</button>
+            <button type="button" data-calib-mode="rim">篮筐框</button>
+            <button type="button" data-calib-mode="backboard">篮板框</button>
+          </div>
+          <div>
+            <button type="button" class="text-action accent" id="calibAutoSeedBtn">填充示例点</button>
+            <button type="button" class="text-action danger" id="calibClearBtn">清空</button>
+          </div>
+        </div>
+
+        <canvas class="calib-canvas" id="calibFrameCanvas" width="640" height="360"></canvas>
+        <div class="notice-strip" id="calibResultBox"></div>
+      </div>
+
+      <div class="calib-right">
+        <div class="col-head" style="margin-bottom:0;">
+          <span class="col-title" id="calibActiveLabel">当前选点: 罚球线左肘</span>
+          <span class="court-caption tabular" style="margin-top:0;" id="calibCountLabel">已标 0 / ≥4 点</span>
+        </div>
+        <canvas class="picker-canvas" id="calibPickerCanvas" width="420" height="392"></canvas>
+        <button type="button" class="cta-primary" id="submitCalibBtn" style="width:100%; padding:11px;">提交球场标定</button>
+      </div>
+    </section>
+
+    <!-- Mode 3: Two-Stage Post-Scan Player Confirmation & Arrangement -->
+    <section class="view-pane review-studio" id="view-review">
+      <div class="review-main">
+        <div>
+          <h2 class="studio-title">球员确认与排布</h2>
+          <p class="studio-sub">读完全部视频帧后一次性确认上场球员、剔除场边路人、合并重复轨迹并排列榜单顺序，再生成场次与技术统计。</p>
+        </div>
+
+        <!-- Two-stage sequential workflow header -->
+        <div class="workflow-bar">
+          <div class="workflow-steps">
+            <span class="wf-step" id="wfStep1">1. 扫描全部视频帧</span>
+            <span class="wf-arrow">→</span>
+            <span class="wf-step active" id="wfStep2">2. 确认与排布球员</span>
+            <span class="wf-arrow">→</span>
+            <span class="wf-step" id="wfStep3">3. 生成统计与成片</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="text-action accent" id="viewRosterSheetBtn" style="display:none;">查看全部人像拼图</button>
+            <button type="button" class="btn-outline" id="runScanBtn">全帧扫描</button>
+          </div>
+        </div>
+
+        <div id="rosterJobWrap" style="display:none; flex-direction:column; gap:6px;">
+          <div class="progress-track"><div class="progress-fill" id="rosterJobBar"></div></div>
+          <div id="rosterJobText" class="tabular" style="font-size:13px; color:var(--ink-muted);"></div>
+        </div>
+
+        <div class="notice-strip" id="reviewStatusBox"></div>
+
+        <!-- Connected Color-Similarity Grouping Toggle -->
+        <div class="sort-bar">
+          <div class="segmented" id="rosterSortSeg" role="tablist" aria-label="球员排序方式">
+            <button type="button" class="active" data-roster-sort="color">按衣色归类</button>
+            <button type="button" data-roster-sort="duration">按出场时长</button>
+            <button type="button" data-roster-sort="custom">自定义排布</button>
+          </div>
+          <span class="cand-meta" id="rosterSortHint">同色系球衣自动相邻，点击头像可放大查看</span>
+        </div>
+
+        <!-- Candidate roster list -->
+        <div class="candidate-list" id="candidateList"></div>
+
+        <div style="display:flex; justify-content:flex-end; padding-top:4px;">
+          <button type="button" class="cta-primary" id="confirmProcessBtn" style="padding:10px 20px;">确认球员并开始处理</button>
+        </div>
+      </div>
+
+      <div class="review-side">
+        <div>
+          <h2 class="studio-title">关键事件复核</h2>
+          <p class="studio-sub">核对已生成的得分、篮板与助攻记录，删除误判事件后立即刷新统计。</p>
+        </div>
+        <div id="eventEditList"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Avatar Zoom Lightbox Modal -->
+<div class="modal-backdrop" id="avatarLightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxName">
+  <div class="lightbox-dialog" id="lightboxDialog">
+    <div class="modal-head">
+      <h2 id="lightboxHeading">球员人像大图</h2>
+      <button type="button" class="text-action" id="closeLightboxBtn">关闭</button>
+    </div>
+    <div class="lightbox-stage">
+      <img class="lightbox-img" id="lightboxImg" alt="球员放大图" />
+      <div class="lightbox-fallback" id="lightboxFallback"></div>
+    </div>
+    <div class="lightbox-meta">
+      <div class="lightbox-title-row">
+        <span class="player-swatch" id="lightboxDot" style="width:10px;height:10px;"></span>
+        <span id="lightboxName">球员</span>
+        <span id="lightboxId" class="tabular" style="color:var(--ink-muted);font-weight:600;font-size:13px;"></span>
+      </div>
+      <div class="lightbox-sub tabular" id="lightboxSub"></div>
+    </div>
+    <div class="lightbox-footer" id="lightboxNav">
+      <button type="button" class="btn-outline" id="lightboxPrevBtn">← 上一位</button>
+      <span class="tabular" id="lightboxCounter" style="font-size:13px;color:var(--ink-muted);">1 / 1</span>
+      <button type="button" class="btn-outline" id="lightboxNextBtn">下一位 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Multi-Segment Video Split & Multi-Clip Stats Merge Modal -->
+<div class="modal-backdrop" id="segmentMergeModal" role="dialog" aria-modal="true" aria-labelledby="splitMergeTitle">
+  <div class="split-dialog">
+    <div class="modal-head">
+      <h2 id="splitMergeTitle">多段视频拆分与合并统计</h2>
+      <button type="button" class="text-action" id="closeSplitMergeBtn">关闭</button>
+    </div>
+    <div class="split-body">
+      <div class="segmented" id="splitMergeTabs" role="tablist" aria-label="分段与合并模式">
+        <button type="button" class="active" data-sm-tab="split">多段视频拆分</button>
+        <button type="button" data-sm-tab="merge">多段合并统计</button>
+      </div>
+
+      <!-- Tab 1: Multi-Segment Split -->
+      <div class="seg-pane active" id="smPaneSplit">
+        <p class="studio-sub" style="margin:0;">当单段录像包含多次切换机位或换场时，先检测切点并拆分为独立项目分别标定与处理。</p>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-outline" id="detectSegmentsBtn">自动检测镜头分段</button>
+          <span class="cand-meta tabular" id="detectSegSummary">当前项目待检测</span>
+        </div>
+        <div id="detectedSegmentsList"></div>
+        <div>
+          <label class="form-label" for="cutPointsInput">自定义切点秒数（逗号分隔，例如 63.5, 140）</label>
+          <input type="text" class="field tabular" id="cutPointsInput" placeholder="例如: 63.5, 140（留空则按自动检测结果拆分）" />
+        </div>
+        <div class="notice-strip" id="splitResultBox"></div>
+        <div id="splitChildrenList"></div>
+        <button type="button" class="cta-primary" id="runSplitBtn" style="width:100%; padding:10px;">拆分为独立项目</button>
+      </div>
+
+      <!-- Tab 2: Multi-Clip Stats Merge -->
+      <div class="seg-pane" id="smPaneMerge">
+        <p class="studio-sub" style="margin:0;">勾选多个已完成分析的分段项目，按确认球员姓名汇总全场总数据榜与各分段单场明细。</p>
+        <div>
+          <label class="form-label" for="mergeSessionTitle">合并报告标题</label>
+          <input type="text" class="field" id="mergeSessionTitle" value="多段比赛合并总统计" />
+        </div>
+        <div id="mergeProjectCheckList" style="border-top:1px solid var(--hairline);"></div>
+        <div class="notice-strip" id="mergeStatusBox"></div>
+        <button type="button" class="cta-primary" id="runMergeStatsBtn" style="width:100%; padding:10px;">合并统计总榜</button>
+        <div id="mergedReportBox" style="display:none; flex-direction:column; gap:12px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Export 9:16 MP4 Modal -->
+<div class="modal-backdrop" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="modal-dialog">
+    <div class="modal-head">
+      <h2 id="exportTitle">导出 9:16 竖屏视频</h2>
+      <button type="button" class="text-action" id="closeExportBtn">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div>
+        <label class="form-label" for="exportFocusSel">焦点追踪球员</label>
+        <select class="field" id="exportFocusSel"></select>
+      </div>
+      <div>
+        <label class="form-label" for="exportRuleSel">计分规则</label>
+        <select class="field" id="exportRuleSel">
+          <option value="1_2_pickup">1/2分制 (野球)</option>
+          <option value="2_3_fiba">2/3分制 (FIBA)</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label tabular" for="exportOutroRange">
+          片尾汇总时长: <span id="exportOutroVal">7</span> 秒
+        </label>
+        <input type="range" id="exportOutroRange" min="0" max="12" step="1" value="7" />
+      </div>
+      <div id="exportProgressWrap" style="display:none; flex-direction:column; gap:6px;">
+        <div class="progress-track"><div class="progress-fill" id="exportProgressBar"></div></div>
+        <div id="exportProgressText" class="tabular" style="font-size:13px; color:var(--ink-muted);"></div>
+      </div>
+      <div class="notice-strip" id="exportResultBox"></div>
+      <button type="button" class="cta-primary" id="runExportBtn" style="width:100%; padding:10px;">开始生成 1080×1920 MP4</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const COURT_W_M = 15.0;
+  const COURT_FULL_L_M = 14.0;
+  const COURT_VISIBLE_L_M = 11.2;
+  const EVENT_TIME_EPS = 0.05;
+
+  const DEFAULT_LANDMARKS = [
+    { id: 'baseline_left', label: '左底角 (0, 0)', x_m: 0.0, y_m: 0.0, x_norm: 0.0, y_norm: 0.0 },
+    { id: 'baseline_right', label: '右底角 (15, 0)', x_m: 15.0, y_m: 0.0, x_norm: 1.0, y_norm: 0.0 },
+    { id: 'paint_baseline_left', label: '油漆区左底 (5.05, 0)', x_m: 5.05, y_m: 0.0, x_norm: 5.05 / 15, y_norm: 0.0 },
+    { id: 'paint_baseline_right', label: '油漆区右底 (9.95, 0)', x_m: 9.95, y_m: 0.0, x_norm: 9.95 / 15, y_norm: 0.0 },
+    { id: 'ft_elbow_left', label: '罚球线左肘 (5.05, 5.8)', x_m: 5.05, y_m: 5.8, x_norm: 5.05 / 15, y_norm: 5.8 / 14 },
+    { id: 'ft_elbow_right', label: '罚球线右肘 (9.95, 5.8)', x_m: 9.95, y_m: 5.8, x_norm: 9.95 / 15, y_norm: 5.8 / 14 },
+    { id: 'ft_center', label: '罚球线中点 (7.5, 5.8)', x_m: 7.5, y_m: 5.8, x_norm: 0.5, y_norm: 5.8 / 14 },
+    { id: 'rim_ground', label: '篮筐投影点 (7.5, 1.575)', x_m: 7.5, y_m: 1.575, x_norm: 0.5, y_norm: 1.575 / 14 },
+    { id: 'three_pt_left_corner', label: '左底角三分拐点 (0.9, 2.99)', x_m: 0.9, y_m: 2.99, x_norm: 0.9 / 15, y_norm: 2.99 / 14 },
+    { id: 'three_pt_right_corner', label: '右底角三分拐点 (14.1, 2.99)', x_m: 14.1, y_m: 2.99, x_norm: 14.1 / 15, y_norm: 2.99 / 14 },
+    { id: 'three_pt_left_wing', label: '左45°三分翼 (2.73, 6.35)', x_m: 2.73, y_m: 6.35, x_norm: 2.73 / 15, y_norm: 6.35 / 14 },
+    { id: 'three_pt_right_wing', label: '右45°三分翼 (12.27, 6.35)', x_m: 12.27, y_m: 6.35, x_norm: 12.27 / 15, y_norm: 6.35 / 14 },
+    { id: 'three_pt_top', label: '三分弧顶 (7.5, 8.325)', x_m: 7.5, y_m: 8.325, x_norm: 0.5, y_norm: 8.325 / 14 },
+    { id: 'halfcourt_left', label: '中场左边线 (0, 14)', x_m: 0.0, y_m: 14.0, x_norm: 0.0, y_norm: 1.0 },
+    { id: 'halfcourt_center', label: '中场中圈点 (7.5, 14)', x_m: 7.5, y_m: 14.0, x_norm: 0.5, y_norm: 1.0 },
+    { id: 'halfcourt_right', label: '中场右边线 (15, 14)', x_m: 15.0, y_m: 14.0, x_norm: 1.0, y_norm: 1.0 }
+  ];
+
+  const BALL_STATE_TEXT = {
+    POSSESSION: '持球',
+    PASS: '传球',
+    SHOT: '投篮',
+    RIM: '篮筐对抗',
+    REBOUND_CONTEST: '篮板争抢',
+    LOOSE: '活球',
+    IDLE: '比赛进行'
+  };
+
+  const apiBase = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+    ? window.location.origin
+    : 'http://127.0.0.1:8000';
+
+  const state = {
+    online: false,
+    mode: 'preview',
+    projectId: 'demo',
+    projects: [],
+    landmarks: DEFAULT_LANDMARKS.slice(),
+    analysis: null,
+    candidates: [],
+    hasScanCheckpoint: false,
+    rosterSheetUrl: null,
+    rosterSortMode: 'color', // 'color' | 'duration' | 'custom'
+    detectedSegments: [],
+    detectedDurationSec: 0,
+    lightboxIndex: -1,
+    lightboxSheetMode: false,
+    videoReady: false,
+    playing: true,
+    currentTime: 0,
+    lastRafTs: 0,
+    pulsePhase: 0,
+    selectedPlayerId: null, // Default Global mode (calm single table!)
+    scopeMode: 'game', // 'game' | 'all'
+    scoringRule: '1_2_pickup',
+    lastUiSig: '',
+    calibView: 'left',
+    calibMode: 'points',
+    calibActiveId: 'ft_elbow_left',
+    calibPointsPx: {},
+    calibImgW: 1280,
+    calibImgH: 720,
+    calibRimNorm: { x1: 0.47, y1: 0.27, x2: 0.53, y2: 0.31 },
+    calibBbNorm: { x1: 0.44, y1: 0.21, x2: 0.56, y2: 0.31 },
+    calibFrameImg: null,
+    serverLabel: '离线演示模式'
+  };
+
+  const dom = {
+    projectSelect: document.getElementById('projectSelect'),
+    importVideoBtn: document.getElementById('importVideoBtn'),
+    openSplitMergeBtn: document.getElementById('openSplitMergeBtn'),
+    uploadVideoInput: document.getElementById('uploadVideoInput'),
+    segmentMergeModal: document.getElementById('segmentMergeModal'),
+    detectSegmentsBtn: document.getElementById('detectSegmentsBtn'),
+    detectSegSummary: document.getElementById('detectSegSummary'),
+    detectedSegmentsList: document.getElementById('detectedSegmentsList'),
+    cutPointsInput: document.getElementById('cutPointsInput'),
+    splitResultBox: document.getElementById('splitResultBox'),
+    splitChildrenList: document.getElementById('splitChildrenList'),
+    runSplitBtn: document.getElementById('runSplitBtn'),
+    mergeSessionTitle: document.getElementById('mergeSessionTitle'),
+    mergeProjectCheckList: document.getElementById('mergeProjectCheckList'),
+    mergeStatusBox: document.getElementById('mergeStatusBox'),
+    runMergeStatsBtn: document.getElementById('runMergeStatsBtn'),
+    mergedReportBox: document.getElementById('mergedReportBox'),
+    serverNote: document.getElementById('serverNote'),
+    video: document.getElementById('sourceVideo'),
+    arCanvas: document.getElementById('arCanvas'),
+    courtCanvas: document.getElementById('courtCanvas'),
+    lowerSplit: document.getElementById('lowerSplit'),
+    emptyStageGuide: document.getElementById('emptyStageGuide'),
+    toastBanner: document.getElementById('toastBanner'),
+    toastKind: document.getElementById('toastKind'),
+    toastDetail: document.getElementById('toastDetail'),
+    gameLabel: document.getElementById('gameLabel'),
+    clockText: document.getElementById('clockText'),
+    railClock: document.getElementById('railClock'),
+    focusDot: document.getElementById('focusDot'),
+    focusText: document.getElementById('focusText'),
+    ruleNote: document.getElementById('ruleNote'),
+    courtCaption: document.getElementById('courtCaption'),
+    focusStrip: document.getElementById('focusStrip'),
+    focusStripText: document.getElementById('focusStripText'),
+    leaderboard: document.getElementById('leaderboard'),
+    eventFeed: document.getElementById('eventFeed'),
+    playBtn: document.getElementById('playBtn'),
+    mobilePlayBtn: document.getElementById('mobilePlayBtn'),
+    scrubber: document.getElementById('scrubber'),
+    mobileScrubber: document.getElementById('mobileScrubber'),
+    railGameSeg: document.getElementById('railGameSeg'),
+    mobileGameSeg: document.getElementById('mobileGameSeg'),
+    railRoster: document.getElementById('railRoster'),
+    calibFrameCanvas: document.getElementById('calibFrameCanvas'),
+    calibPickerCanvas: document.getElementById('calibPickerCanvas'),
+    calibActiveLabel: document.getElementById('calibActiveLabel'),
+    calibCountLabel: document.getElementById('calibCountLabel'),
+    calibResultBox: document.getElementById('calibResultBox'),
+    candidateList: document.getElementById('candidateList'),
+    rosterJobWrap: document.getElementById('rosterJobWrap'),
+    rosterJobBar: document.getElementById('rosterJobBar'),
+    rosterJobText: document.getElementById('rosterJobText'),
+    reviewStatusBox: document.getElementById('reviewStatusBox'),
+    runScanBtn: document.getElementById('runScanBtn'),
+    viewRosterSheetBtn: document.getElementById('viewRosterSheetBtn'),
+    confirmProcessBtn: document.getElementById('confirmProcessBtn'),
+    avatarLightbox: document.getElementById('avatarLightbox'),
+    lightboxDialog: document.getElementById('lightboxDialog'),
+    lightboxHeading: document.getElementById('lightboxHeading'),
+    lightboxImg: document.getElementById('lightboxImg'),
+    lightboxFallback: document.getElementById('lightboxFallback'),
+    lightboxDot: document.getElementById('lightboxDot'),
+    lightboxName: document.getElementById('lightboxName'),
+    lightboxId: document.getElementById('lightboxId'),
+    lightboxSub: document.getElementById('lightboxSub'),
+    lightboxNav: document.getElementById('lightboxNav'),
+    lightboxPrevBtn: document.getElementById('lightboxPrevBtn'),
+    lightboxNextBtn: document.getElementById('lightboxNextBtn'),
+    lightboxCounter: document.getElementById('lightboxCounter')
+  };
+
+  function fmtTime(sec) {
+    const t = Math.max(0, Math.floor(sec || 0));
+    const m = String(Math.floor(t / 60)).padStart(2, '0');
+    const s = String(t % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function angleLabel(angle) {
+    if (angle === 'left') return '左侧斜拍';
+    if (angle === 'right') return '右侧斜拍';
+    return '正面中轴';
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function playerById(id) {
+    return state.analysis?.players.find(p => p.id === id) || null;
+  }
+
+  function playerIndex(id) {
+    const idx = state.analysis?.players.findIndex(p => p.id === id) ?? -1;
+    return idx >= 0 ? idx + 1 : 0;
+  }
+
+  function gameAt(t) {
+    const games = state.analysis?.games || [];
+    if (!games.length) return null;
+    for (const g of games) {
+      if (t >= g.start_sec && t <= g.end_sec) return g;
+    }
+    return t < games[0].start_sec ? games[0] : games[games.length - 1];
+  }
+
+  function buildFallbackTelemetry() {
+    const players = [
+      { id: 'p1', name: '小王', color: '#FB923C' },
+      { id: 'p2', name: '老张', color: '#38BDF8' },
+      { id: 'p3', name: '阿杰', color: '#34D399' },
+      { id: 'p4', name: '大刘', color: '#FBBF24' },
+      { id: 'p5', name: '陈哥', color: '#A78BFA' }
+    ];
+    const games = [
+      { game_id: 'game_1', index: 1, start_sec: 0, end_sec: 12, roster: ['p1', 'p2', 'p3', 'p4'] },
+      { game_id: 'game_2', index: 2, start_sec: 12, end_sec: 24, roster: ['p1', 'p2', 'p3', 'p5'] }
+    ];
+    const events = [
+      { id: 'ev_1', game_id: 'game_1', t: 4.8, type: 'SCORE', player_id: 'p1', points: 2, confidence: 0.96, description: '小王 右翼远投命中 (+2分)' },
+      { id: 'ev_2', game_id: 'game_1', t: 4.8, type: 'ASSIST', player_id: 'p2', points: 0, linked_event_id: 'ev_1', confidence: 0.92, description: '老张 助攻 小王 得分' },
+      { id: 'ev_3', game_id: 'game_1', t: 8.9, type: 'REBOUND', player_id: 'p3', points: 0, confidence: 0.90, description: '阿杰 抢下进攻篮板' },
+      { id: 'ev_4', game_id: 'game_1', t: 10.8, type: 'SCORE', player_id: 'p3', points: 1, confidence: 0.95, description: '阿杰 篮下补篮命中 (+1分)' },
+      { id: 'ev_5', game_id: 'game_2', t: 15.0, type: 'REBOUND', player_id: 'p5', points: 0, confidence: 0.91, description: '陈哥 保护防守篮板' },
+      { id: 'ev_6', game_id: 'game_2', t: 19.0, type: 'SCORE', player_id: 'p5', points: 2, confidence: 0.96, description: '陈哥 左翼远投命中 (+2分)' },
+      { id: 'ev_7', game_id: 'game_2', t: 19.0, type: 'ASSIST', player_id: 'p1', points: 0, linked_event_id: 'ev_6', confidence: 0.90, description: '小王 助攻 陈哥 得分' },
+      { id: 'ev_8', game_id: 'game_2', t: 22.1, type: 'SCORE', player_id: 'p2', points: 1, confidence: 0.95, description: '老张 突破抛投命中 (+1分)' }
+    ];
+
+    const frames = [];
+    const hz = 15;
+    for (let i = 0; i <= 24 * hz; i++) {
+      const t = +(i / hz).toFixed(3);
+      const gid = t < 12 ? 'game_1' : 'game_2';
+      const roster = t < 12 ? ['p1', 'p2', 'p3', 'p4'] : ['p1', 'p2', 'p3', 'p5'];
+      const fPlayers = roster.map((pid, idx) => {
+        const phase = t * 0.8 + idx * 1.65;
+        const x = clamp(0.5 + 0.30 * Math.cos(phase + (pid === 'p1' ? 0.5 : 0)), 0.12, 0.88);
+        const y = clamp(0.38 + 0.22 * Math.sin(phase * 0.85), 0.14, 0.72);
+        const persp = 0.45 + y * 0.55;
+        const cx = 0.5 + (x - 0.5) * persp;
+        const cy = 0.34 + y * 0.54;
+        const bw = 0.036 + y * 0.02;
+        const bh = 0.11 + y * 0.07;
+        return { id: pid, x, y, bbox: [cx - bw / 2, cy - bh, cx + bw / 2, cy] };
+      });
+
+      let ball;
+      if (t >= 3.6 && t <= 4.85) {
+        const u = (t - 3.6) / 1.25;
+        const p1 = fPlayers[0];
+        ball = { x: lerp(p1.x, 0.5, u), y: lerp(p1.y, 0.1125, u), h: Math.sin(u * Math.PI) * 1.1, state: u > 0.85 ? 'RIM' : 'SHOT', owner: null };
+      } else if (t >= 17.8 && t <= 19.05) {
+        const u = (t - 17.8) / 1.25;
+        const p5 = fPlayers[3];
+        ball = { x: lerp(p5.x, 0.5, u), y: lerp(p5.y, 0.1125, u), h: Math.sin(u * Math.PI) * 1.15, state: u > 0.85 ? 'RIM' : 'SHOT', owner: null };
+      } else if (t >= 2.2 && t < 3.5) {
+        const u = (t - 2.2) / 1.3;
+        ball = { x: lerp(fPlayers[1].x, fPlayers[0].x, u), y: lerp(fPlayers[1].y, fPlayers[0].y, u), h: Math.sin(u * Math.PI) * 0.5, state: 'PASS', owner: null };
+      } else {
+        const carrier = fPlayers[Math.floor(t / 4) % fPlayers.length];
+        ball = { x: clamp(carrier.x + 0.025, 0.05, 0.95), y: clamp(carrier.y + 0.015, 0.05, 0.95), h: 0.08 + 0.08 * Math.abs(Math.sin(t * 7)), state: 'POSSESSION', owner: carrier.id };
+      }
+      frames.push({ t, game_id: gid, ball, players: fPlayers });
+    }
+
+    return {
+      version: '1.0',
+      meta: { video_path: 'demo_halfcourt.mp4', fps: 30, telemetry_hz: 15, duration_sec: 24, scoring_rule: '1_2_pickup', court_size_m: [15, 14] },
+      calibration: {
+        image_width: 1280, image_height: 720, camera_angle: 'center',
+        court_points_px: [], court_points_m: [], homography: [],
+        rim_bbox: [629, 211, 651, 219], backboard_bbox: [606, 179, 674, 219],
+        rim_court_xy: [0.5, 0.1125],
+        court_polygon_px: [[374, 307], [906, 307], [1394, 645], [-114, 645]]
+      },
+      players, games, events, frames, game_stats: {}, total_stats: {}
+    };
+  }
+
+  function synthesizeCandidates(analysis) {
+    const counts = {};
+    for (const f of analysis?.frames || []) {
+      for (const p of f.players || []) {
+        counts[p.id] = (counts[p.id] || 0) + 1;
+      }
+    }
+    const hz = analysis?.meta?.telemetry_hz || 15;
+    return (analysis?.players || []).map((p, i) => ({
+      id: p.id,
+      name: p.name,
+      color: p.color || '#FB923C',
+      avatar_path: p.avatar_path || null,
+      avatar_url: state.online ? `/api/projects/${encodeURIComponent(state.projectId)}/avatars/${p.id}.png` : null,
+      track_ids: [],
+      frame_count: counts[p.id] || 0,
+      duration_sec: +((counts[p.id] || 0) / hz).toFixed(1),
+      included: true,
+      merge_into: null,
+      order: i
+    }));
+  }
+
+  function interpolateFrame(t) {
+    const frames = state.analysis?.frames || [];
+    if (!frames.length) return null;
+    if (frames.length === 1 || t <= frames[0].t) return frames[0];
+    if (t >= frames[frames.length - 1].t) return frames[frames.length - 1];
+
+    let lo = 0, hi = frames.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (frames[mid].t <= t) lo = mid; else hi = mid;
+    }
+    const f0 = frames[lo], f1 = frames[hi];
+    const dt = f1.t - f0.t;
+    const alpha = dt > 1e-6 ? clamp((t - f0.t) / dt, 0, 1) : 0;
+
+    const map1 = new Map(f1.players.map(p => [p.id, p]));
+    const outPlayers = [];
+    const seen = new Set();
+
+    for (const p0 of f0.players) {
+      seen.add(p0.id);
+      const p1 = map1.get(p0.id);
+      if (!p1) {
+        if (alpha < 0.5) outPlayers.push(p0);
+      } else {
+        const bbox = (p0.bbox && p1.bbox && p0.bbox.length === 4 && p1.bbox.length === 4)
+          ? [0, 1, 2, 3].map(i => lerp(p0.bbox[i], p1.bbox[i], alpha))
+          : p0.bbox;
+        outPlayers.push({ id: p0.id, x: lerp(p0.x, p1.x, alpha), y: lerp(p0.y, p1.y, alpha), bbox });
+      }
+    }
+    if (alpha >= 0.5) {
+      for (const p1 of f1.players) {
+        if (!seen.has(p1.id)) outPlayers.push(p1);
+      }
+    }
+
+    // Strictly respect null ball (never synthesize a ghost ball between unseen frames)
+    let ball = null;
+    if (f0.ball && f1.ball) {
+      const bbox = (f0.ball.bbox && f1.ball.bbox && f0.ball.bbox.length === 4 && f1.ball.bbox.length === 4)
+        ? [0, 1, 2, 3].map(i => lerp(f0.ball.bbox[i], f1.ball.bbox[i], alpha))
+        : (alpha < 0.5 ? f0.ball.bbox : f1.ball.bbox);
+      ball = {
+        x: lerp(f0.ball.x, f1.ball.x, alpha),
+        y: lerp(f0.ball.y, f1.ball.y, alpha),
+        h: lerp(f0.ball.h, f1.ball.h, alpha),
+        state: alpha < 0.5 ? f0.ball.state : f1.ball.state,
+        owner: alpha < 0.5 ? f0.ball.owner : f1.ball.owner,
+        bbox
+      };
+    } else {
+      ball = alpha < 0.5 ? (f0.ball || null) : (f1.ball || null);
+    }
+
+    return { t, game_id: alpha < 0.5 ? f0.game_id : f1.game_id, ball, players: outPlayers };
+  }
+
+  function scoreValue(ev) {
+    const raw = ev.points > 0 ? ev.points : 1;
+    if (state.scoringRule === '2_3_fiba' && state.analysis?.meta?.scoring_rule !== '2_3_fiba') {
+      return raw >= 2 ? 3 : 2;
+    }
+    if (state.scoringRule === '1_2_pickup' && state.analysis?.meta?.scoring_rule === '2_3_fiba') {
+      return raw >= 3 ? 2 : 1;
+    }
+    return raw;
+  }
+
+  function computeLiveStatsAt(t, scopeId) {
+    const analysis = state.analysis;
+    if (!analysis) return {};
+    const isAll = !scopeId || scopeId === 'all';
+    const map = {};
+    const seedIds = isAll
+      ? analysis.players.map(p => p.id)
+      : ((analysis.games.find(g => g.game_id === scopeId)?.roster) || analysis.players.map(p => p.id));
+
+    for (const pid of seedIds) {
+      map[pid] = { player_id: pid, points: 0, rebounds: 0, assists: 0 };
+    }
+
+    for (const ev of analysis.events || []) {
+      if (ev.t > t + EVENT_TIME_EPS) continue;
+      if (!isAll && ev.game_id !== scopeId) continue;
+      if (!map[ev.player_id]) {
+        map[ev.player_id] = { player_id: ev.player_id, points: 0, rebounds: 0, assists: 0 };
+      }
+      const tp = (ev.type || '').toUpperCase();
+      if (tp === 'SCORE') map[ev.player_id].points += scoreValue(ev);
+      else if (tp === 'REBOUND') map[ev.player_id].rebounds += 1;
+      else if (tp === 'ASSIST') map[ev.player_id].assists += 1;
+    }
+    return map;
+  }
+
+  function getPlayerTrail(pid, t, win = 2.5) {
+    const frames = state.analysis?.frames || [];
+    const t0 = Math.max(0, t - win);
+    const pts = [];
+    for (const f of frames) {
+      if (f.t < t0) continue;
+      if (f.t > t) break;
+      const p = f.players.find(x => x.id === pid);
+      if (p) pts.push({ x: p.x, y: p.y, age: clamp((t - f.t) / win, 0, 1) });
+    }
+    return pts;
+  }
+
+  function getRecentBallArc(t, win = 1.2) {
+    const frames = state.analysis?.frames || [];
+    const t0 = Math.max(0, t - win);
+    const pts = [];
+    for (const f of frames) {
+      if (f.t < t0) continue;
+      if (f.t > t) break;
+      const b = f.ball;
+      if (b && (b.state === 'SHOT' || b.state === 'PASS' || b.state === 'RIM' || b.h > 0.16)) {
+        pts.push(b);
+      }
+    }
+    return pts;
+  }
+
+  async function apiJson(path, options) {
+    const resp = await fetch(`${apiBase}${path}`, options);
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => '');
+      throw new Error(`HTTP ${resp.status}: ${txt}`);
+    }
+    return resp.json();
+  }
+
+  async function bootstrap() {
+    try {
+      const health = await apiJson('/api/health');
+      state.online = true;
+      const gpu = (health.gpu_name || 'GPU').replace('NVIDIA GeForce ', '');
+      state.serverLabel = health.cuda_available ? `已连接 ${gpu}` : '已连接本地节点';
+      dom.serverNote.textContent = state.serverLabel;
+
+      const [lmResp, projResp] = await Promise.all([
+        apiJson('/api/landmarks').catch(() => null),
+        apiJson('/api/projects').catch(() => null)
+      ]);
+      const lmList = Array.isArray(lmResp) ? lmResp : (lmResp?.landmarks || []);
+      if (lmList.length >= 4) state.landmarks = lmList;
+
+      const projList = Array.isArray(projResp) ? projResp : (projResp?.projects || []);
+      state.projects = projList.length ? projList : [{ project_id: 'demo', name: '内置半场演示' }];
+    } catch (_) {
+      state.online = false;
+      state.serverLabel = '离线演示模式';
+      dom.serverNote.textContent = state.serverLabel;
+      state.projects = [{ project_id: 'demo', name: '内置半场演示' }];
+    }
+
+    renderProjectSelect();
+    await loadProject(state.projects[0]?.project_id || 'demo');
+    requestAnimationFrame(loop);
+  }
+
+  function renderProjectSelect() {
+    dom.projectSelect.innerHTML = '';
+    for (const p of state.projects) {
+      dom.projectSelect.add(new Option(p.name || p.project_id, p.project_id, false, p.project_id === state.projectId));
+    }
+  }
+
+  function loadFrame0Image(projectId) {
+    if (!state.online) {
+      state.calibFrameImg = null;
+      state.calibImgW = 1280;
+      state.calibImgH = 720;
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (state.projectId !== projectId) return resolve(null);
+        state.calibFrameImg = img;
+        state.calibImgW = img.naturalWidth || 1280;
+        state.calibImgH = img.naturalHeight || 720;
+        dom.calibFrameCanvas.style.aspectRatio = `${state.calibImgW} / ${state.calibImgH}`;
+        if (state.mode === 'calibrate') drawCalibCanvases();
+        resolve(img);
+      };
+      img.onerror = () => {
+        if (state.projectId === projectId) {
+          state.calibFrameImg = null;
+          state.calibImgW = 1280;
+          state.calibImgH = 720;
+          dom.calibFrameCanvas.style.aspectRatio = '16 / 9';
+          if (state.mode === 'calibrate') drawCalibCanvases();
+        }
+        resolve(null);
+      };
+      img.src = `${apiBase}/api/projects/${encodeURIComponent(projectId)}/frame0?t=${Date.now()}`;
+    });
+  }
+
+  async function loadProject(projectId) {
+    state.projectId = projectId;
+    state.videoReady = false;
+    state.currentTime = 0;
+    state.lastUiSig = '';
+    state.calibFrameImg = null;
+    state.calibPointsPx = {};
+    state.calibImgW = 1280;
+    state.calibImgH = 720;
+    dom.calibResultBox.style.display = 'none';
+    state.selectedPlayerId = null;
+
+    if (state.online) {
+      try {
+        const resp = await fetch(`${apiBase}/api/projects/${encodeURIComponent(projectId)}/telemetry`);
+        if (resp.ok) {
+          state.analysis = await resp.json();
+        } else if (resp.status === 404) {
+          // Newly uploaded project without telemetry yet: do NOT fall back to offline demo!
+          state.analysis = null;
+        } else {
+          state.analysis = null;
+        }
+      } catch (_) {
+        state.analysis = (projectId === 'demo') ? buildFallbackTelemetry() : null;
+      }
+
+      dom.video.src = `${apiBase}/api/projects/${encodeURIComponent(projectId)}/video/source`;
+      dom.video.load();
+      loadFrame0Image(projectId);
+
+      // Load existing roster/checkpoint metadata if available
+      try {
+        const rResp = await fetch(`${apiBase}/api/projects/${encodeURIComponent(projectId)}/roster`);
+        if (rResp.ok) {
+          const rData = await rResp.json();
+          state.hasScanCheckpoint = Boolean(rData.has_scan_checkpoint);
+          state.rosterSheetUrl = rData.roster_sheet_url || null;
+          state.candidates = Array.isArray(rData.candidates)
+            ? rData.candidates.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+            : [];
+        } else {
+          state.hasScanCheckpoint = false;
+          state.rosterSheetUrl = null;
+          state.candidates = state.analysis ? synthesizeCandidates(state.analysis) : [];
+        }
+      } catch (_) {
+        state.hasScanCheckpoint = false;
+        state.rosterSheetUrl = null;
+        state.candidates = state.analysis ? synthesizeCandidates(state.analysis) : [];
+      }
+    } else {
+      state.analysis = buildFallbackTelemetry();
+      state.rosterSheetUrl = null;
+      state.candidates = synthesizeCandidates(state.analysis);
+      dom.video.removeAttribute('src');
+    }
+
+    state.scoringRule = state.analysis?.meta?.scoring_rule || '1_2_pickup';
+    const dur = Math.max(1, state.analysis?.meta?.duration_sec || dom.video.duration || 24);
+    dom.scrubber.max = dur;
+    dom.mobileScrubber.max = dur;
+    dom.scrubber.value = 0;
+    dom.mobileScrubber.value = 0;
+
+    syncRuleSegment();
+    renderGameControls();
+    updateUI(true);
+  }
+
+  dom.video.addEventListener('loadedmetadata', () => {
+    if (!state.analysis && isFinite(dom.video.duration) && dom.video.duration > 0) {
+      dom.scrubber.max = dom.video.duration;
+      dom.mobileScrubber.max = dom.video.duration;
+    }
+  });
+
+  dom.video.addEventListener('canplay', () => {
+    state.videoReady = true;
+    if (state.playing) dom.video.play().catch(() => {});
+  });
+  dom.video.addEventListener('error', () => {
+    state.videoReady = false;
+  });
+
+  function resizeCanvas(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w: rect.width, h: rect.height };
+  }
+
+  function drawArCanvas(frame) {
+    const { ctx, w, h } = resizeCanvas(dom.arCanvas);
+    ctx.clearRect(0, 0, w, h);
+    const analysis = state.analysis;
+    if (!analysis) return;
+
+    if (!state.videoReady) {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#0D0E11');
+      grad.addColorStop(1, '#171A21');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      const calib = analysis.calibration || {};
+      const imgW = Math.max(1, calib.image_width || 1280);
+      const imgH = Math.max(1, calib.image_height || 720);
+
+      if (calib.court_polygon_px && calib.court_polygon_px.length >= 3) {
+        ctx.beginPath();
+        calib.court_polygon_px.forEach((pt, idx) => {
+          const x = (pt[0] / imgW) * w;
+          const y = (pt[1] / imgH) * h;
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fillStyle = '#1C2028';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(226, 230, 238, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+
+      if (calib.backboard_bbox && calib.backboard_bbox.length === 4) {
+        const [x1, y1, x2, y2] = calib.backboard_bbox;
+        ctx.strokeStyle = 'rgba(226, 230, 238, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect((x1 / imgW) * w, (y1 / imgH) * h, ((x2 - x1) / imgW) * w, ((y2 - y1) / imgH) * h);
+      }
+      if (calib.rim_bbox && calib.rim_bbox.length === 4) {
+        const [x1, y1, x2, y2] = calib.rim_bbox;
+        ctx.strokeStyle = '#EA580C';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(((x1 + x2) / 2 / imgW) * w, ((y1 + y2) / 2 / imgH) * h, ((x2 - x1) / 2 / imgW) * w, Math.max(2.5, ((y2 - y1) / 2 / imgH) * h), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (frame) {
+        for (const fp of frame.players) {
+          if (!fp.bbox || fp.bbox.length < 4) continue;
+          const meta = playerById(fp.id);
+          const color = meta?.color || '#FB923C';
+          const x1 = fp.bbox[0] * w, y1 = fp.bbox[1] * h;
+          const bw = (fp.bbox[2] - fp.bbox[0]) * w;
+          const bh = (fp.bbox[3] - fp.bbox[1]) * h;
+          const headR = Math.max(4, bw * 0.24);
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x1 + bw / 2, y1 + headR, headR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.82;
+          ctx.fillRect(x1 + bw * 0.16, y1 + headR * 1.9, bw * 0.68, Math.max(6, bh - headR * 1.9));
+          ctx.globalAlpha = 1;
+        }
+        if (frame.ball && frame.ball.bbox && frame.ball.bbox.length === 4) {
+          const b = frame.ball.bbox;
+          ctx.fillStyle = '#EA580C';
+          ctx.beginPath();
+          ctx.arc(((b[0] + b[2]) / 2) * w, ((b[1] + b[3]) / 2) * h, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // AR Focus Halo ONLY when a player is explicitly focused
+    if (frame && state.selectedPlayerId) {
+      const target = frame.players.find(p => p.id === state.selectedPlayerId);
+      if (target && target.bbox && target.bbox.length === 4) {
+        const meta = playerById(target.id);
+        const color = meta?.color || '#FB923C';
+        const x1 = target.bbox[0] * w, y1 = target.bbox[1] * h;
+        const x2 = target.bbox[2] * w, y2 = target.bbox[3] * h;
+        const cx = (x1 + x2) / 2;
+        const bw = Math.max(18, x2 - x1);
+        const pulse = 0.5 + 0.5 * Math.sin(state.pulsePhase * Math.PI * 2);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, y2, bw * (0.76 + pulse * 0.12), bw * 0.24, 0, 0, Math.PI * 2);
+        ctx.fillStyle = color + '30';
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        const label = meta?.name || target.id;
+        ctx.font = '700 12px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
+        const tw = ctx.measureText(label).width;
+        const pw = tw + 14, ph = 20;
+        const px = clamp(cx - pw / 2, 4, w - pw - 4);
+        const py = Math.max(6, y1 - ph - 6);
+        ctx.fillStyle = 'rgba(13, 14, 17, 0.86)';
+        ctx.fillRect(px, py, pw, ph);
+        ctx.fillStyle = color;
+        ctx.fillRect(px, py, 3, ph);
+        ctx.fillStyle = '#F6F7F9';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, px + 8, py + ph / 2 + 0.5);
+        ctx.restore();
+      }
+    }
+  }
+
+  function getZoomedCourtRect(w, h, pad = 6) {
+    const aw = Math.max(10, w - pad * 2);
+    const ah = Math.max(10, h - pad * 2);
+    const aspect = COURT_W_M / COURT_VISIBLE_L_M;
+    let cw = aw, ch = cw / aspect;
+    if (ch > ah) { ch = ah; cw = ch * aspect; }
+    return { x: (w - cw) / 2, y: (h - ch) / 2, w: cw, h: ch };
+  }
+
+  function getFullCourtRect(w, h, pad = 16) {
+    const aw = Math.max(10, w - pad * 2);
+    const ah = Math.max(10, h - pad * 2);
+    const aspect = COURT_W_M / COURT_FULL_L_M;
+    let cw = aw, ch = cw / aspect;
+    if (ch > ah) { ch = ah; cw = ch * aspect; }
+    return { x: (w - cw) / 2, y: (h - ch) / 2, w: cw, h: ch };
+  }
+
+  function drawCourt2D(frame) {
+    const { ctx, w, h } = resizeCanvas(dom.courtCanvas);
+    ctx.clearRect(0, 0, w, h);
+    const rect = getZoomedCourtRect(w, h, 6);
+    const m2p = (xm, ym) => ({ x: rect.x + (xm / COURT_W_M) * rect.w, y: rect.y + (ym / COURT_VISIBLE_L_M) * rect.h });
+    const n2p = (xn, yn) => {
+      const ym = clamp(yn * COURT_FULL_L_M, -0.3, COURT_VISIBLE_L_M);
+      return { x: rect.x + clamp(xn, -0.04, 1.04) * rect.w, y: rect.y + (ym / COURT_VISIBLE_L_M) * rect.h };
+    };
+
+    // Warm-charcoal hardwood floor #161920
+    ctx.fillStyle = '#161920';
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.022)';
+    const planks = 14;
+    const ph = rect.h / planks;
+    for (let i = 0; i < planks; i += 2) {
+      ctx.fillRect(rect.x, rect.y + i * ph, rect.w, ph);
+    }
+
+    const pTL = m2p(5.05, 0), pBR = m2p(9.95, 5.8);
+    ctx.fillStyle = '#1E222B';
+    ctx.fillRect(pTL.x, pTL.y, pBR.x - pTL.x, pBR.y - pTL.y);
+
+    ctx.strokeStyle = 'rgba(226, 230, 238, 0.72)';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.strokeRect(pTL.x, pTL.y, pBR.x - pTL.x, pBR.y - pTL.y);
+
+    const ft = m2p(7.5, 5.8);
+    const ftRx = (1.8 / COURT_W_M) * rect.w;
+    const ftRy = (1.8 / COURT_VISIBLE_L_M) * rect.h;
+    ctx.beginPath(); ctx.ellipse(ft.x, ft.y, ftRx, ftRy, 0, 0, Math.PI); ctx.stroke();
+    ctx.strokeStyle = 'rgba(226, 230, 238, 0.34)';
+    ctx.beginPath(); ctx.ellipse(ft.x, ft.y, ftRx, ftRy, 0, Math.PI, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(226, 230, 238, 0.72)';
+    const lc0 = m2p(0.9, 0), lc1 = m2p(0.9, 2.99);
+    const rc0 = m2p(14.1, 0), rc1 = m2p(14.1, 2.99);
+    ctx.beginPath();
+    ctx.moveTo(lc0.x, lc0.y); ctx.lineTo(lc1.x, lc1.y);
+    ctx.moveTo(rc0.x, rc0.y); ctx.lineTo(rc1.x, rc1.y);
+    ctx.stroke();
+
+    const startA = Math.atan2(2.99 - 1.575, 14.1 - 7.5);
+    const endA = Math.PI - startA;
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const a = startA + (endA - startA) * (i / 40);
+      const pt = m2p(7.5 + 6.75 * Math.cos(a), 1.575 + 6.75 * Math.sin(a));
+      if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+
+    // Backboard & Luminous Orange Rim
+    const bbL = m2p(6.6, 1.2), bbR = m2p(8.4, 1.2);
+    ctx.strokeStyle = '#E2E6EE';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.moveTo(bbL.x, bbL.y); ctx.lineTo(bbR.x, bbR.y); ctx.stroke();
+
+    const rimXy = state.analysis?.calibration?.rim_court_xy || [0.5, 0.1125];
+    const rimPos = n2p(rimXy[0], rimXy[1]);
+
+    const recentScore = (state.analysis?.events || []).find(
+      ev => (ev.type === 'SCORE' || ev.type === 'MISS') && state.currentTime >= ev.t && (state.currentTime - ev.t) <= 1.4
+    );
+    if (recentScore) {
+      const prog = clamp((state.currentTime - recentScore.t) / 1.4, 0, 1);
+      ctx.strokeStyle = `rgba(251, 146, 60, ${(1 - prog) * 0.9})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(rimPos.x, rimPos.y, 6 + prog * 26, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = 'rgba(234, 88, 12, 0.24)';
+    ctx.beginPath(); ctx.arc(rimPos.x, rimPos.y, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#EA580C';
+    ctx.lineWidth = 2.3;
+    ctx.beginPath(); ctx.arc(rimPos.x, rimPos.y, 4.8, 0, Math.PI * 2); ctx.stroke();
+
+    // Selected player 2.5s glowing trail
+    if (state.selectedPlayerId) {
+      const trail = getPlayerTrail(state.selectedPlayerId, state.currentTime, 2.5);
+      const col = playerById(state.selectedPlayerId)?.color || '#FB923C';
+      for (let i = 1; i < trail.length; i++) {
+        const p0 = n2p(trail[i - 1].x, trail[i - 1].y);
+        const p1 = n2p(trail[i].x, trail[i].y);
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = clamp((1 - trail[i].age) * 0.72, 0.08, 0.76);
+        ctx.lineWidth = 1.4 + (1 - trail[i].age) * 2.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Strictly respect frame.ball == null (zero ghost arc when ball is unseen)
+    if (frame && frame.ball) {
+      const arc = getRecentBallArc(state.currentTime, 1.2);
+      if (arc.length >= 2) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2.1;
+        for (let i = 1; i < arc.length; i++) {
+          const a = n2p(arc[i - 1].x, arc[i - 1].y);
+          const b = n2p(arc[i].x, arc[i].y);
+          ctx.strokeStyle = (arc[i].state === 'SHOT' || arc[i].state === 'RIM') ? 'rgba(251, 146, 60, 0.88)' : 'rgba(52, 211, 153, 0.88)';
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y - (arc[i - 1].h || 0) * 18);
+          ctx.lineTo(b.x, b.y - (arc[i].h || 0) * 18);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    if (!frame) return;
+
+    const ballOwner = frame.ball?.owner;
+    for (const fp of frame.players) {
+      const pos = n2p(fp.x, fp.y);
+      const meta = playerById(fp.id);
+      const col = meta?.color || '#FB923C';
+      const isSel = fp.id === state.selectedPlayerId;
+      const isOwn = fp.id === ballOwner;
+      const isMuted = !isSel && !isOwn;
+
+      if (isSel) {
+        const pulse = 0.5 + 0.5 * Math.sin(state.pulsePhase * Math.PI * 2);
+        ctx.strokeStyle = '#EA580C';
+        ctx.globalAlpha = 0.38 + pulse * 0.28;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, 14.5 + pulse * 3.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      if (isOwn) {
+        ctx.strokeStyle = '#FB923C';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, 12.2, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      const r = isSel ? 10.2 : (isOwn ? 9.4 : 8.2);
+      ctx.globalAlpha = isMuted ? 0.65 : 1.0;
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isSel ? '#FFFFFF' : 'rgba(255,255,255,0.78)';
+      ctx.lineWidth = isSel ? 2.0 : 1.2;
+      ctx.stroke();
+      ctx.globalAlpha = 1.0;
+
+      const num = playerIndex(fp.id);
+      if (num > 0) {
+        ctx.fillStyle = '#0D0E11';
+        ctx.font = '800 9.5px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(num), pos.x, pos.y + 0.5);
+      }
+
+      const name = meta?.name || fp.id;
+      ctx.font = (isSel || isOwn) ? '700 11px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif' : '500 10.5px "Inter", "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = isSel ? '#FB923C' : (isMuted ? '#9AA1AE' : '#F6F7F9');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(name, pos.x, pos.y + r + 3);
+    }
+
+    // Strictly respect frame.ball == null (zero ghost ball when unseen!)
+    if (frame.ball) {
+      const b = frame.ball;
+      const gPos = n2p(b.x, b.y);
+      const bh = clamp(b.h || 0, 0, 1.5);
+
+      ctx.fillStyle = `rgba(0,0,0,${clamp(0.5 - bh * 0.2, 0.18, 0.55)})`;
+      ctx.beginPath();
+      ctx.ellipse(gPos.x + bh * 4.5, gPos.y + 2 + bh * 2.5, 5 + bh * 2.5, 2.8 + bh * 1.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const bPos = { x: gPos.x, y: gPos.y - bh * 18 };
+      const bR = clamp(4.8 * (1 + bh * 0.72), 4.6, 10.5);
+      if (b.state === 'SHOT' || b.state === 'RIM') {
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.34)';
+        ctx.beginPath(); ctx.arc(bPos.x, bPos.y, bR + 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#EA580C';
+      ctx.beginPath(); ctx.arc(bPos.x, bPos.y, bR, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+  }
+
+  function renderGameControls() {
+    const games = state.analysis?.games || [];
+    const activeG = gameAt(state.currentTime);
+
+    const buildButtons = (container, includeAll) => {
+      container.innerHTML = '';
+      const list = games.map(g => ({ id: g.game_id, label: `第${g.index}场`, start: g.start_sec }));
+      if (includeAll) list.push({ id: 'all', label: '全场', start: null });
+
+      for (const item of list) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isAct = (state.scopeMode === 'all' && item.id === 'all') ||
+          (state.scopeMode === 'game' && activeG?.game_id === item.id);
+        btn.className = isAct ? 'active' : '';
+        btn.textContent = item.label;
+        btn.onclick = () => {
+          if (item.id === 'all') {
+            state.scopeMode = 'all';
+          } else {
+            state.scopeMode = 'game';
+            if (item.start !== null) seekTo(item.start);
+          }
+          syncScopeButtons();
+          renderGameControls();
+          updateUI(true);
+        };
+        container.appendChild(btn);
+      }
+    };
+
+    buildButtons(dom.railGameSeg, true);
+    buildButtons(dom.mobileGameSeg, false);
+  }
+
+  function syncScopeButtons() {
+    document.querySelectorAll('[data-scope]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.scope === state.scopeMode);
+    });
+  }
+
+  function syncRuleSegment() {
+    document.querySelectorAll('[data-rule]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.rule === state.scoringRule);
+    });
+    dom.ruleNote.textContent = state.scoringRule === '2_3_fiba' ? '2/3分制' : '1/2分制';
+  }
+
+  function updateUI(force = false) {
+    if (!state.analysis) {
+      dom.lowerSplit.style.display = 'none';
+      dom.emptyStageGuide.classList.add('active');
+      dom.toastBanner.classList.remove('visible');
+      const vDur = (isFinite(dom.video.duration) && dom.video.duration > 0) ? dom.video.duration : 0;
+      const clockStr = `${fmtTime(state.currentTime)} / ${fmtTime(vDur)}`;
+      dom.gameLabel.textContent = '待分析';
+      dom.clockText.textContent = clockStr;
+      dom.railClock.textContent = clockStr;
+      dom.focusDot.style.display = 'none';
+      dom.focusText.textContent = '未生成数据';
+      dom.railRoster.innerHTML = '<div style="font-size:13px;color:var(--ink-muted);padding:4px 0;">请先完成斜角标定并运行全帧扫描</div>';
+      return;
+    }
+    dom.lowerSplit.style.display = '';
+    dom.emptyStageGuide.classList.remove('active');
+
+    const t = state.currentTime;
+    const dur = Math.max(1, state.analysis.meta?.duration_sec || 24);
+    const activeG = gameAt(t);
+    const activeGid = activeG?.game_id || 'game_1';
+    const effectiveScope = state.scopeMode === 'all' ? 'all' : activeGid;
+    const frame = interpolateFrame(t);
+
+    const clockStr = `${fmtTime(t)} / ${fmtTime(dur)}`;
+    dom.gameLabel.textContent = `第 ${activeG?.index || 1} 场`;
+    dom.clockText.textContent = clockStr;
+    dom.railClock.textContent = clockStr;
+
+    // Quiet single-line 2D court bottom caption
+    if (frame && frame.ball) {
+      const st = (frame.ball.state || 'IDLE').toUpperCase();
+      const ownerMeta = frame.ball.owner ? playerById(frame.ball.owner) : null;
+      dom.courtCaption.textContent = (st === 'POSSESSION' && ownerMeta)
+        ? `持球 · ${ownerMeta.name}`
+        : (BALL_STATE_TEXT[st] || '比赛进行');
+    } else {
+      dom.courtCaption.textContent = '等待发球';
+    }
+
+    const selMeta = state.selectedPlayerId ? playerById(state.selectedPlayerId) : null;
+    if (selMeta) {
+      dom.focusDot.style.display = 'block';
+      dom.focusDot.style.backgroundColor = selMeta.color;
+      dom.focusText.textContent = `聚焦 · ${selMeta.name}`;
+    } else {
+      dom.focusDot.style.display = 'none';
+      dom.focusText.textContent = '全局视角';
+    }
+
+    // Top-Right Editorial Toast
+    const recentToast = (state.analysis.events || [])
+      .filter(e => e.t <= t + EVENT_TIME_EPS && (t - e.t) <= 2.5 && ['SCORE', 'REBOUND', 'ASSIST'].includes((e.type || '').toUpperCase()))
+      .sort((a, b) => b.t - a.t)[0];
+    if (recentToast) {
+      const tp = recentToast.type.toUpperCase();
+      const kindText = tp === 'SCORE' ? `+${scoreValue(recentToast)} 得分` : (tp === 'REBOUND' ? '篮板' : '助攻');
+      const accent = tp === 'SCORE' ? '#EA580C' : (tp === 'REBOUND' ? '#38BDF8' : '#34D399');
+      dom.toastKind.textContent = kindText;
+      dom.toastKind.style.color = accent;
+      dom.toastBanner.style.borderLeftColor = accent;
+      dom.toastDetail.textContent = playerById(recentToast.player_id)?.name || recentToast.player_id;
+      dom.toastBanner.classList.add('visible');
+    } else {
+      dom.toastBanner.classList.remove('visible');
+    }
+
+    const scopeStats = computeLiveStatsAt(t, effectiveScope);
+    let sumPts = 0, sumReb = 0, sumAst = 0;
+    for (const st of Object.values(scopeStats)) {
+      sumPts += st.points;
+      sumReb += st.rebounds;
+      sumAst += st.assists;
+    }
+
+    const triggeredCount = (state.analysis.events || []).filter(e => e.t <= t + EVENT_TIME_EPS).length;
+    const orderSig = state.analysis.players.map(p => `${p.id}:${p.name}:${p.color}`).join(',');
+    const sig = `${activeGid}|${effectiveScope}|${state.scoringRule}|${state.selectedPlayerId || ''}|${triggeredCount}|${sumPts}/${sumReb}/${sumAst}|${orderSig}`;
+    if (!force && sig === state.lastUiSig) return;
+    state.lastUiSig = sig;
+
+    renderGameControls();
+
+    const curStats = computeLiveStatsAt(t, activeGid);
+    const totStats = computeLiveStatsAt(t, 'all');
+    const onCourt = new Set((frame?.players || []).map(p => p.id));
+
+    // Preserve user's confirmed player order as tie-breaker!
+    const orderMap = new Map(state.analysis.players.map((p, idx) => [p.id, idx]));
+    const sorted = Object.values(scopeStats).sort((a, b) =>
+      (b.points - a.points) ||
+      (b.rebounds - a.rebounds) ||
+      (b.assists - a.assists) ||
+      ((orderMap.get(a.player_id) ?? 999) - (orderMap.get(b.player_id) ?? 999))
+    );
+
+    // Compact 1-row focus summary strip ONLY in Focus mode (no duplicate Leader Card in Global mode!)
+    if (selMeta) {
+      const gs = curStats[selMeta.id] || { points: 0, rebounds: 0, assists: 0 };
+      const ts = totStats[selMeta.id] || { points: 0, rebounds: 0, assists: 0 };
+      dom.focusStrip.style.borderLeftColor = selMeta.color;
+      dom.focusStripText.textContent = `${selMeta.name}  本场 ${gs.points}/${gs.rebounds}/${gs.assists}  累计 ${ts.points}/${ts.rebounds}/${ts.assists}`;
+      dom.focusStrip.classList.add('active');
+    } else {
+      dom.focusStrip.classList.remove('active');
+    }
+
+    // ONE clean live stats table
+    dom.leaderboard.innerHTML = '';
+    for (const st of sorted) {
+      const p = playerById(st.player_id);
+      const isSel = st.player_id === state.selectedPlayerId;
+      const row = document.createElement('div');
+      row.className = 'lb-row tabular' + (isSel ? ' selected' : '');
+      row.innerHTML = `
+        <span class="lb-player">
+          <span class="player-swatch" style="background-color:${p?.color || '#FB923C'};opacity:${onCourt.has(st.player_id) ? 1 : 0.4}"></span>
+          <span class="lb-name">${p?.name || st.player_id}</span>
+        </span>
+        <span class="lb-cell pts">${st.points}</span>
+        <span class="lb-cell">${st.rebounds}</span>
+        <span class="lb-cell">${st.assists}</span>`;
+      row.onclick = () => {
+        state.selectedPlayerId = isSel ? null : st.player_id;
+        updateUI(true);
+      };
+      dom.leaderboard.appendChild(row);
+    }
+
+    // Desktop Side Rail Quick Focus Roster
+    dom.railRoster.innerHTML = '';
+    const allItem = document.createElement('button');
+    allItem.type = 'button';
+    allItem.className = 'roster-item' + (!state.selectedPlayerId ? ' active' : '');
+    allItem.innerHTML = '<span class="roster-item-left">全局视角</span><span class="roster-item-meta">全部球员</span>';
+    allItem.onclick = () => { state.selectedPlayerId = null; updateUI(true); };
+    dom.railRoster.appendChild(allItem);
+
+    for (const p of state.analysis.players) {
+      const ts = totStats[p.id] || { points: 0, rebounds: 0, assists: 0 };
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'roster-item tabular' + (state.selectedPlayerId === p.id ? ' active' : '');
+      btn.innerHTML = `
+        <span class="roster-item-left">
+          <span class="player-swatch" style="background-color:${p.color}"></span>
+          <span>${p.name}</span>
+        </span>
+        <span class="roster-item-meta">${ts.points}分 ${ts.rebounds}板 ${ts.assists}助</span>`;
+      btn.onclick = () => {
+        state.selectedPlayerId = state.selectedPlayerId === p.id ? null : p.id;
+        updateUI(true);
+      };
+      dom.railRoster.appendChild(btn);
+    }
+
+    // Quiet 2-line Latest Record Footer
+    const visibleEvents = (state.analysis.events || [])
+      .filter(e => e.t <= t + EVENT_TIME_EPS && (effectiveScope === 'all' || e.game_id === effectiveScope))
+      .sort((a, b) => b.t - a.t)
+      .slice(0, 2);
+    dom.eventFeed.innerHTML = '';
+    if (!visibleEvents.length) {
+      dom.eventFeed.innerHTML = '<div style="padding:3px 0;font-size:12px;color:var(--ink-muted);">暂无得分或篮板记录</div>';
+    } else {
+      for (const ev of visibleEvents) {
+        const tp = (ev.type || '').toUpperCase();
+        const style = tp === 'SCORE'
+          ? { text: `+${scoreValue(ev)}`, color: '#FB923C' }
+          : tp === 'REBOUND'
+            ? { text: '板', color: '#38BDF8' }
+            : tp === 'ASSIST'
+              ? { text: '助', color: '#34D399' }
+              : { text: '铁', color: '#F43F5E' };
+        const el = document.createElement('div');
+        el.className = 'feed-row tabular';
+        el.innerHTML = `
+          <span class="feed-kind" style="color:${style.color}">${style.text}</span>
+          <span class="feed-desc">${ev.description || (playerById(ev.player_id)?.name || ev.player_id)}</span>
+          <span class="feed-time">${fmtTime(ev.t)}</span>`;
+        el.onclick = () => seekTo(Math.max(0, ev.t - 1.2));
+        dom.eventFeed.appendChild(el);
+      }
+    }
+  }
+
+  function seekTo(sec) {
+    const dur = Math.max(1, state.analysis?.meta?.duration_sec || (isFinite(dom.video.duration) ? dom.video.duration : 24));
+    state.currentTime = clamp(sec, 0, dur);
+    dom.scrubber.value = state.currentTime;
+    dom.mobileScrubber.value = state.currentTime;
+    if (state.videoReady) {
+      try { dom.video.currentTime = state.currentTime; } catch (_) {}
+    }
+    updateUI(true);
+  }
+
+  function togglePlay() {
+    state.playing = !state.playing;
+    const icon = state.playing ? '❚❚' : '▶';
+    dom.playBtn.textContent = icon;
+    dom.mobilePlayBtn.textContent = icon;
+    if (state.videoReady) {
+      if (state.playing) dom.video.play().catch(() => {});
+      else dom.video.pause();
+    }
+  }
+
+  function switchMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
+    document.getElementById(`view-${mode}`).classList.add('active');
+
+    if (mode === 'calibrate') {
+      if (state.online && !state.calibFrameImg) {
+        loadFrame0Image(state.projectId).then(() => drawCalibCanvases());
+      }
+      if (!state.online && Object.keys(state.calibPointsPx).length === 0) {
+        seedCalibView(state.calibView);
+      } else {
+        drawCalibCanvases();
+      }
+    } else if (mode === 'review') {
+      loadRosterAndRenderReview();
+    }
+  }
+
+  function loop(ts) {
+    const dt = state.lastRafTs ? Math.min(0.1, (ts - state.lastRafTs) / 1000) : 0;
+    state.lastRafTs = ts;
+    state.pulsePhase = (state.pulsePhase + dt * 0.9) % 1.0;
+
+    if (state.mode === 'preview') {
+      if (state.analysis) {
+        const dur = Math.max(1, state.analysis.meta?.duration_sec || 24);
+        if (state.videoReady && !dom.video.paused) {
+          state.currentTime = clamp(dom.video.currentTime, 0, dur);
+        } else if (state.playing) {
+          state.currentTime = (state.currentTime + dt) % dur;
+        }
+        dom.scrubber.value = state.currentTime;
+        dom.mobileScrubber.value = state.currentTime;
+        const frame = interpolateFrame(state.currentTime);
+        drawArCanvas(frame);
+        drawCourt2D(frame);
+        updateUI(false);
+      } else {
+        const dur = (isFinite(dom.video.duration) && dom.video.duration > 0) ? dom.video.duration : 1;
+        if (state.videoReady && !dom.video.paused) {
+          state.currentTime = clamp(dom.video.currentTime, 0, dur);
+          dom.scrubber.value = state.currentTime;
+          dom.mobileScrubber.value = state.currentTime;
+        }
+        drawArCanvas(null);
+        updateUI(false);
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // Interactive Canvas Hit-Tests
+  dom.courtCanvas.addEventListener('click', (e) => {
+    const frame = interpolateFrame(state.currentTime);
+    if (!frame) return;
+    const rectCss = dom.courtCanvas.getBoundingClientRect();
+    const cx = e.clientX - rectCss.left;
+    const cy = e.clientY - rectCss.top;
+    const cRect = getZoomedCourtRect(rectCss.width, rectCss.height, 6);
+    let bestId = null, bestDist = 28;
+    for (const fp of frame.players) {
+      const ym = clamp(fp.y * COURT_FULL_L_M, 0, COURT_VISIBLE_L_M);
+      const d = Math.hypot(cRect.x + fp.x * cRect.w - cx, cRect.y + (ym / COURT_VISIBLE_L_M) * cRect.h - cy);
+      if (d < bestDist) { bestDist = d; bestId = fp.id; }
+    }
+    state.selectedPlayerId = (bestId && bestId === state.selectedPlayerId) ? null : bestId;
+    updateUI(true);
+  });
+
+  dom.arCanvas.addEventListener('click', (e) => {
+    const frame = interpolateFrame(state.currentTime);
+    if (!frame) return;
+    const r = dom.arCanvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width;
+    const ny = (e.clientY - r.top) / r.height;
+    let bestId = null, bestDist = 0.09;
+    for (const fp of frame.players) {
+      if (!fp.bbox || fp.bbox.length < 4) continue;
+      const d = Math.hypot((fp.bbox[0] + fp.bbox[2]) / 2 - nx, (fp.bbox[1] + fp.bbox[3]) / 2 - ny);
+      if (d < bestDist) { bestDist = d; bestId = fp.id; }
+    }
+    if (bestId) {
+      state.selectedPlayerId = (bestId === state.selectedPlayerId) ? null : bestId;
+      updateUI(true);
+    }
+  });
+
+  document.getElementById('clearFocusBtn').addEventListener('click', () => {
+    state.selectedPlayerId = null;
+    updateUI(true);
+  });
+  dom.playBtn.addEventListener('click', togglePlay);
+  dom.mobilePlayBtn.addEventListener('click', togglePlay);
+  dom.scrubber.addEventListener('input', (e) => seekTo(parseFloat(e.target.value)));
+  dom.mobileScrubber.addEventListener('input', (e) => seekTo(parseFloat(e.target.value)));
+  dom.projectSelect.addEventListener('change', (e) => loadProject(e.target.value));
+
+  document.getElementById('emptyGoCalibBtn').addEventListener('click', () => switchMode('calibrate'));
+  document.getElementById('emptyGoScanBtn').addEventListener('click', () => switchMode('review'));
+
+  // Video Import / Upload (`POST /api/projects/upload`)
+  dom.importVideoBtn.addEventListener('click', () => {
+    if (!state.online) {
+      dom.serverNote.textContent = '请先启动本地 FastAPI 服务后再导入视频';
+      return;
+    }
+    dom.uploadVideoInput.value = '';
+    dom.uploadVideoInput.click();
+  });
+
+  dom.uploadVideoInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    dom.importVideoBtn.disabled = true;
+    dom.serverNote.textContent = `正在上传 ${file.name}...`;
+
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const baseName = file.name.replace(/\.[^.]+$/, '') || '新半场录像';
+      form.append('name', baseName);
+
+      const resp = await fetch(`${apiBase}/api/projects/upload`, {
+        method: 'POST',
+        body: form
+      });
+      if (!resp.ok) {
+        const errTxt = await resp.text().catch(() => '');
+        throw new Error(`HTTP ${resp.status}: ${errTxt}`);
+      }
+      const created = await resp.json();
+      const newPid = created.project_id;
+
+      // Refresh project list and select the newly uploaded project
+      const projResp = await apiJson('/api/projects').catch(() => []);
+      const projList = Array.isArray(projResp) ? projResp : (projResp?.projects || []);
+      if (projList.length) state.projects = projList;
+      state.projectId = newPid;
+      renderProjectSelect();
+
+      await loadProject(newPid);
+      await loadFrame0Image(newPid);
+      state.calibPointsPx = {};
+      state.calibActiveId = recommendedForView(state.calibView)[0];
+      dom.serverNote.textContent = state.serverLabel;
+      switchMode('calibrate');
+      drawCalibCanvases();
+    } catch (err) {
+      dom.serverNote.textContent = `上传失败: ${err.message}`;
+    } finally {
+      dom.importVideoBtn.disabled = false;
+    }
+  });
+
+  document.querySelectorAll('[data-scope]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.scopeMode = btn.dataset.scope;
+      syncScopeButtons();
+      updateUI(true);
+    });
+  });
+
+  document.querySelectorAll('[data-rule]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.scoringRule = btn.dataset.rule;
+      syncRuleSegment();
+      updateUI(true);
+    });
+  });
+
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+  });
+
+  // -------------------------------------------------------------------------
+  // Mode 2: Oblique Free-Point Calibration
+  // -------------------------------------------------------------------------
+  function projectObliqueSynthetic(xn, yn, view) {
+    const shift = view === 'left' ? 0.19 : (view === 'right' ? -0.19 : 0.0);
+    const depth = 0.24 + yn * 0.76;
+    const scale = 0.42 + depth * 0.62;
+    return {
+      u: clamp(0.5 + (xn - 0.5) * scale + shift * (1 - yn * 0.62), 0.03, 0.97),
+      v: clamp(0.34 + yn * 0.54, 0.08, 0.95)
+    };
+  }
+
+  function recommendedForView(view) {
+    if (view === 'left') return ['baseline_left', 'paint_baseline_left', 'paint_baseline_right', 'ft_elbow_left', 'ft_elbow_right', 'three_pt_left_wing'];
+    if (view === 'right') return ['baseline_right', 'paint_baseline_left', 'paint_baseline_right', 'ft_elbow_left', 'ft_elbow_right', 'three_pt_right_wing'];
+    return ['baseline_left', 'baseline_right', 'ft_elbow_left', 'ft_elbow_right', 'paint_baseline_left', 'paint_baseline_right'];
+  }
+
+  function seedCalibView(view) {
+    state.calibView = view;
+    state.calibPointsPx = {};
+    const recs = recommendedForView(view);
+    state.calibActiveId = recs[0];
+    const refW = state.calibImgW || 1280;
+    const refH = state.calibImgH || 720;
+    for (const id of recs.slice(0, 5)) {
+      const lm = state.landmarks.find(l => l.id === id);
+      if (lm) {
+        const pt = projectObliqueSynthetic(lm.x_norm, lm.y_norm, view);
+        state.calibPointsPx[id] = { x: pt.u * refW, y: pt.v * refH };
+      }
+    }
+    const rimC = projectObliqueSynthetic(0.5, 0.1125, view);
+    state.calibRimNorm = { x1: rimC.u - 0.025, y1: rimC.v - 0.135, x2: rimC.u + 0.025, y2: rimC.v - 0.105 };
+    state.calibBbNorm = { x1: rimC.u - 0.055, y1: rimC.v - 0.185, x2: rimC.u + 0.055, y2: rimC.v - 0.105 };
+    drawCalibCanvases();
+  }
+
+  function drawCalibCanvases() {
+    const fc = dom.calibFrameCanvas;
+    const hasRealFrame = Boolean(state.calibFrameImg && state.calibFrameImg.complete && state.calibFrameImg.naturalWidth > 0);
+    const refW = hasRealFrame ? state.calibFrameImg.naturalWidth : 1280;
+    const refH = hasRealFrame ? state.calibFrameImg.naturalHeight : 720;
+    state.calibImgW = refW;
+    state.calibImgH = refH;
+
+    // Match canvas internal aspect ratio to real frame0 dimensions cleanly
+    const targetW = 760;
+    const targetH = Math.max(240, Math.round(targetW * (refH / Math.max(1, refW))));
+    if (fc.width !== targetW || fc.height !== targetH) {
+      fc.width = targetW;
+      fc.height = targetH;
+    }
+
+    const fctx = fc.getContext('2d');
+    const fw = fc.width, fh = fc.height;
+    fctx.clearRect(0, 0, fw, fh);
+
+    if (hasRealFrame) {
+      fctx.drawImage(state.calibFrameImg, 0, 0, fw, fh);
+    } else {
+      fctx.fillStyle = '#14161B';
+      fctx.fillRect(0, 0, fw, fh);
+      const p = (xn, yn) => {
+        const pt = projectObliqueSynthetic(xn, yn, state.calibView);
+        return { x: pt.u * fw, y: pt.v * fh };
+      };
+      const c0 = p(0, 0), c1 = p(1, 0), c2 = p(1, 1), c3 = p(0, 1);
+      fctx.beginPath();
+      fctx.moveTo(c0.x, c0.y); fctx.lineTo(c1.x, c1.y); fctx.lineTo(c2.x, c2.y); fctx.lineTo(c3.x, c3.y); fctx.closePath();
+      fctx.fillStyle = '#1C2028'; fctx.fill();
+      fctx.strokeStyle = 'rgba(226, 230, 238, 0.55)'; fctx.lineWidth = 1.6; fctx.stroke();
+
+      const k0 = p(5.05 / 15, 0), k1 = p(9.95 / 15, 0), k2 = p(9.95 / 15, 5.8 / 14), k3 = p(5.05 / 15, 5.8 / 14);
+      fctx.beginPath();
+      fctx.moveTo(k0.x, k0.y); fctx.lineTo(k1.x, k1.y); fctx.lineTo(k2.x, k2.y); fctx.lineTo(k3.x, k3.y); fctx.closePath();
+      fctx.fillStyle = '#252935'; fctx.fill();
+      fctx.strokeStyle = 'rgba(226, 230, 238, 0.65)'; fctx.stroke();
+    }
+
+    const bb = state.calibBbNorm;
+    fctx.strokeStyle = '#E2E6EE'; fctx.lineWidth = 1.8;
+    fctx.strokeRect(bb.x1 * fw, bb.y1 * fh, (bb.x2 - bb.x1) * fw, (bb.y2 - bb.y1) * fh);
+
+    const rm = state.calibRimNorm;
+    fctx.strokeStyle = '#EA580C'; fctx.lineWidth = 2.4;
+    fctx.strokeRect(rm.x1 * fw, rm.y1 * fh, (rm.x2 - rm.x1) * fw, (rm.y2 - rm.y1) * fh);
+
+    let idx = 1;
+    for (const [id, pt] of Object.entries(state.calibPointsPx)) {
+      const px = (pt.x / refW) * fw;
+      const py = (pt.y / refH) * fh;
+      const isAct = id === state.calibActiveId;
+      fctx.fillStyle = isAct ? '#EA580C' : '#34D399';
+      fctx.beginPath(); fctx.arc(px, py, isAct ? 9 : 7, 0, Math.PI * 2); fctx.fill();
+      fctx.strokeStyle = '#FFF'; fctx.lineWidth = 1.5; fctx.stroke();
+      fctx.fillStyle = '#0D0E11'; fctx.font = '800 10px "Inter", sans-serif';
+      fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+      fctx.fillText(String(idx++), px, py + 0.5);
+    }
+
+    const pc = dom.calibPickerCanvas;
+    const pctx = pc.getContext('2d');
+    const pw = pc.width, ph = pc.height;
+    pctx.clearRect(0, 0, pw, ph);
+    const rect = getFullCourtRect(pw, ph, 16);
+    pctx.fillStyle = '#161920'; pctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    pctx.fillStyle = '#1E222B'; pctx.fillRect(rect.x + (5.05 / 15) * rect.w, rect.y, (4.9 / 15) * rect.w, (5.8 / 14) * rect.h);
+    pctx.strokeStyle = 'rgba(226, 230, 238, 0.55)'; pctx.lineWidth = 1.4;
+    pctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+    pctx.strokeRect(rect.x + (5.05 / 15) * rect.w, rect.y, (4.9 / 15) * rect.w, (5.8 / 14) * rect.h);
+
+    const recs = new Set(recommendedForView(state.calibView));
+    for (const lm of state.landmarks) {
+      const x = rect.x + lm.x_norm * rect.w;
+      const y = rect.y + lm.y_norm * rect.h;
+      const placed = Boolean(state.calibPointsPx[lm.id]);
+      const active = lm.id === state.calibActiveId;
+      if (active) {
+        pctx.fillStyle = 'rgba(234, 88, 12, 0.32)';
+        pctx.beginPath(); pctx.arc(x, y, 13, 0, Math.PI * 2); pctx.fill();
+      }
+      pctx.fillStyle = placed ? '#34D399' : (active ? '#EA580C' : (recs.has(lm.id) ? '#FB923C' : '#64748B'));
+      pctx.beginPath(); pctx.arc(x, y, active ? 8 : 6, 0, Math.PI * 2); pctx.fill();
+      pctx.strokeStyle = '#FFF'; pctx.lineWidth = 1.2; pctx.stroke();
+    }
+
+    const activeLm = state.landmarks.find(l => l.id === state.calibActiveId);
+    dom.calibActiveLabel.textContent = `当前选点: ${activeLm ? activeLm.label : state.calibActiveId}`;
+    const count = Object.keys(state.calibPointsPx).length;
+    dom.calibCountLabel.textContent = `已标 ${count} / ≥4 点 (${refW}×${refH})`;
+    dom.calibCountLabel.style.color = count >= 4 ? '#34D399' : '#FB923C';
+  }
+
+  dom.calibFrameCanvas.addEventListener('click', (e) => {
+    const r = dom.calibFrameCanvas.getBoundingClientRect();
+    const nx = clamp((e.clientX - r.left) / r.width, 0, 1);
+    const ny = clamp((e.clientY - r.top) / r.height, 0, 1);
+    const refW = state.calibImgW || 1280;
+    const refH = state.calibImgH || 720;
+    if (state.calibMode === 'points') {
+      state.calibPointsPx[state.calibActiveId] = { x: nx * refW, y: ny * refH };
+      const recs = recommendedForView(state.calibView);
+      const next = recs.find(id => !state.calibPointsPx[id]) || state.landmarks.find(l => !state.calibPointsPx[l.id])?.id;
+      if (next) state.calibActiveId = next;
+    } else if (state.calibMode === 'rim') {
+      const hw = (state.calibRimNorm.x2 - state.calibRimNorm.x1) / 2;
+      const hh = (state.calibRimNorm.y2 - state.calibRimNorm.y1) / 2;
+      state.calibRimNorm = { x1: nx - hw, y1: ny - hh, x2: nx + hw, y2: ny + hh };
+    } else {
+      const hw = (state.calibBbNorm.x2 - state.calibBbNorm.x1) / 2;
+      const hh = (state.calibBbNorm.y2 - state.calibBbNorm.y1) / 2;
+      state.calibBbNorm = { x1: nx - hw, y1: ny - hh, x2: nx + hw, y2: ny + hh };
+    }
+    drawCalibCanvases();
+  });
+
+  dom.calibPickerCanvas.addEventListener('click', (e) => {
+    const r = dom.calibPickerCanvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) * (dom.calibPickerCanvas.width / r.width);
+    const y = (e.clientY - r.top) * (dom.calibPickerCanvas.height / r.height);
+    const rect = getFullCourtRect(dom.calibPickerCanvas.width, dom.calibPickerCanvas.height, 16);
+    let best = null, bestD = 26;
+    for (const lm of state.landmarks) {
+      const d = Math.hypot(rect.x + lm.x_norm * rect.w - x, rect.y + lm.y_norm * rect.h - y);
+      if (d < bestD) { bestD = d; best = lm; }
+    }
+    if (best) {
+      state.calibActiveId = best.id;
+      state.calibMode = 'points';
+      drawCalibCanvases();
+    }
+  });
+
+  document.querySelectorAll('[data-cam-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-cam-view]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.calibView = btn.dataset.camView;
+      if (state.calibFrameImg && state.calibFrameImg.complete && state.calibFrameImg.naturalWidth > 0) {
+        // Keep real uploaded frame0 intact; only switch recommended landmark highlight preset
+        const recs = recommendedForView(state.calibView);
+        const nextUnplaced = recs.find(id => !state.calibPointsPx[id]);
+        if (nextUnplaced) state.calibActiveId = nextUnplaced;
+        drawCalibCanvases();
+      } else {
+        seedCalibView(state.calibView);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-calib-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-calib-mode]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.calibMode = btn.dataset.calibMode;
+    });
+  });
+
+  document.getElementById('calibAutoSeedBtn').addEventListener('click', () => seedCalibView(state.calibView));
+  document.getElementById('calibClearBtn').addEventListener('click', () => {
+    state.calibPointsPx = {};
+    dom.calibResultBox.style.display = 'none';
+    drawCalibCanvases();
+  });
+
+  document.getElementById('submitCalibBtn').addEventListener('click', async () => {
+    const entries = Object.entries(state.calibPointsPx);
+    if (entries.length < 4) {
+      dom.calibResultBox.className = 'notice-strip err';
+      dom.calibResultBox.textContent = '请至少标注 4 个画面中可见的 FIBA 关键点。';
+      dom.calibResultBox.style.display = 'flex';
+      return;
+    }
+    const refW = state.calibImgW || 1280;
+    const refH = state.calibImgH || 720;
+    const payload = {
+      points: entries.map(([landmark_id, pt]) => ({ landmark_id, x_px: +pt.x.toFixed(2), y_px: +pt.y.toFixed(2) })),
+      rim_bbox: [
+        +(state.calibRimNorm.x1 * refW).toFixed(2),
+        +(state.calibRimNorm.y1 * refH).toFixed(2),
+        +(state.calibRimNorm.x2 * refW).toFixed(2),
+        +(state.calibRimNorm.y2 * refH).toFixed(2)
+      ],
+      backboard_bbox: [
+        +(state.calibBbNorm.x1 * refW).toFixed(2),
+        +(state.calibBbNorm.y1 * refH).toFixed(2),
+        +(state.calibBbNorm.x2 * refW).toFixed(2),
+        +(state.calibBbNorm.y2 * refH).toFixed(2)
+      ],
+      image_width: refW,
+      image_height: refH
+    };
+    try {
+      if (state.online) {
+        const res = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/calibrate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        dom.calibResultBox.className = 'notice-strip tabular';
+        dom.calibResultBox.innerHTML = `
+          <span>标定成功 · 机位识别: ${angleLabel(res.camera_angle)} (${res.camera_angle}) · 重投影误差: ${(res.reprojection_error_m * 100).toFixed(1)} cm</span>
+          <button type="button" class="text-action accent" id="goScanAfterCalibBtn">前往全帧扫描 →</button>`;
+        const goBtn = document.getElementById('goScanAfterCalibBtn');
+        if (goBtn) goBtn.addEventListener('click', () => switchMode('review'));
+        if (state.analysis?.calibration) state.analysis.calibration.camera_angle = res.camera_angle;
+      } else {
+        dom.calibResultBox.className = 'notice-strip warn tabular';
+        dom.calibResultBox.innerHTML = `
+          <span>离线标定演示 · 机位识别: ${angleLabel(state.calibView)} (${state.calibView}) · 估计误差: 5.4 cm</span>
+          <button type="button" class="text-action accent" id="goScanAfterCalibBtn">前往球员排布 →</button>`;
+        const goBtn = document.getElementById('goScanAfterCalibBtn');
+        if (goBtn) goBtn.addEventListener('click', () => switchMode('review'));
+      }
+      dom.calibResultBox.style.display = 'flex';
+    } catch (err) {
+      dom.calibResultBox.className = 'notice-strip err';
+      dom.calibResultBox.textContent = `标定失败: ${err.message}`;
+      dom.calibResultBox.style.display = 'flex';
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Mode 3: Two-Stage Post-Scan Player Confirmation & Arrangement
+  // -------------------------------------------------------------------------
+  function setReviewStatus(msg, kind = '') {
+    dom.reviewStatusBox.className = 'notice-strip' + (kind ? ` ${kind}` : '');
+    dom.reviewStatusBox.textContent = msg;
+    dom.reviewStatusBox.style.display = msg ? 'block' : 'none';
+  }
+
+  async function loadRosterAndRenderReview() {
+    setReviewStatus('');
+    if (state.online) {
+      try {
+        const resp = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/roster`);
+        state.hasScanCheckpoint = Boolean(resp.has_scan_checkpoint);
+        state.rosterSheetUrl = resp.roster_sheet_url || null;
+        if (Array.isArray(resp.candidates) && resp.candidates.length > 0) {
+          state.candidates = resp.candidates
+            .slice()
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+            .map((c, idx) => ({ ...c, order: idx }));
+        } else {
+          state.candidates = synthesizeCandidates(state.analysis);
+        }
+      } catch (_) {
+        state.rosterSheetUrl = null;
+        state.candidates = synthesizeCandidates(state.analysis);
+      }
+    } else if (!state.candidates.length) {
+      state.rosterSheetUrl = null;
+      state.candidates = synthesizeCandidates(state.analysis);
+    }
+
+    dom.runScanBtn.textContent = state.hasScanCheckpoint ? '重新全帧扫描' : '全帧扫描';
+    dom.viewRosterSheetBtn.style.display = (state.online && state.rosterSheetUrl) ? 'inline-block' : 'none';
+    renderCandidateList();
+    renderEventEditList();
+  }
+
+  function resolveMediaUrl(u) {
+    if (!u) return '';
+    return u.startsWith('http://') || u.startsWith('https://') ? u : `${apiBase}${u.startsWith('/') ? '' : '/'}${u}`;
+  }
+
+  function openAvatarLightbox(idx) {
+    if (!state.candidates.length || !dom.avatarLightbox) return;
+    state.lightboxSheetMode = false;
+    state.lightboxIndex = clamp(idx, 0, state.candidates.length - 1);
+    if (dom.lightboxDialog) dom.lightboxDialog.classList.remove('is-sheet');
+    if (dom.lightboxImg) dom.lightboxImg.classList.remove('is-sheet');
+    renderLightboxContent();
+    dom.avatarLightbox.classList.add('open');
+  }
+
+  function openRosterSheetLightbox() {
+    if (!state.rosterSheetUrl || !dom.avatarLightbox) return;
+    state.lightboxSheetMode = true;
+    if (dom.lightboxDialog) dom.lightboxDialog.classList.add('is-sheet');
+    if (dom.lightboxImg) {
+      dom.lightboxImg.classList.add('is-sheet');
+      dom.lightboxImg.style.display = 'block';
+      dom.lightboxImg.onerror = null;
+      dom.lightboxImg.src = `${resolveMediaUrl(state.rosterSheetUrl)}?t=${Date.now()}`;
+    }
+    if (dom.lightboxHeading) dom.lightboxHeading.textContent = '全部候选人像拼图';
+    if (dom.lightboxFallback) dom.lightboxFallback.style.display = 'none';
+    if (dom.lightboxDot) dom.lightboxDot.style.display = 'none';
+    if (dom.lightboxName) dom.lightboxName.textContent = '全部出场候选人总览';
+    if (dom.lightboxId) dom.lightboxId.textContent = '';
+    if (dom.lightboxSub) dom.lightboxSub.textContent = `共 ${state.candidates.length} 名候选人 · 按 Esc 或点击空白处关闭`;
+    if (dom.lightboxNav) dom.lightboxNav.style.display = 'none';
+    dom.avatarLightbox.classList.add('open');
+  }
+
+  function closeAvatarLightbox() {
+    if (dom.avatarLightbox) dom.avatarLightbox.classList.remove('open');
+  }
+
+  function renderLightboxContent() {
+    if (state.lightboxSheetMode) return;
+    const cand = state.candidates[state.lightboxIndex];
+    if (!cand) return;
+    if (dom.lightboxHeading) dom.lightboxHeading.textContent = '球员人像大图';
+    if (dom.lightboxDot) {
+      dom.lightboxDot.style.display = 'inline-block';
+      dom.lightboxDot.style.backgroundColor = cand.color || '#FB923C';
+    }
+    if (dom.lightboxName) dom.lightboxName.textContent = cand.name || cand.id;
+    if (dom.lightboxId) dom.lightboxId.textContent = `(${cand.id})`;
+
+    const tracks = Array.isArray(cand.track_ids) && cand.track_ids.length
+      ? ` · 轨迹 #${cand.track_ids.join(', #')}`
+      : '';
+    const role = cand.included !== false ? '上场球员' : '已剔除路人';
+    if (dom.lightboxSub) {
+      dom.lightboxSub.textContent = `${cand.frame_count || 0} 帧 · ${(cand.duration_sec || 0).toFixed(1)}s${tracks} · ${role}`;
+    }
+
+    const url = (state.online && cand.avatar_url) ? resolveMediaUrl(cand.avatar_url) : '';
+    if (url && dom.lightboxImg) {
+      dom.lightboxImg.style.display = 'block';
+      if (dom.lightboxFallback) dom.lightboxFallback.style.display = 'none';
+      dom.lightboxImg.onerror = () => {
+        dom.lightboxImg.style.display = 'none';
+        if (dom.lightboxFallback) {
+          dom.lightboxFallback.style.display = 'flex';
+          dom.lightboxFallback.style.color = cand.color || '#FB923C';
+          dom.lightboxFallback.textContent = (cand.id || '?').toUpperCase();
+        }
+      };
+      dom.lightboxImg.src = url;
+    } else {
+      if (dom.lightboxImg) dom.lightboxImg.style.display = 'none';
+      if (dom.lightboxFallback) {
+        dom.lightboxFallback.style.display = 'flex';
+        dom.lightboxFallback.style.color = cand.color || '#FB923C';
+        dom.lightboxFallback.textContent = (cand.id || '?').toUpperCase();
+      }
+    }
+
+    if (dom.lightboxNav) dom.lightboxNav.style.display = 'flex';
+    if (dom.lightboxCounter) dom.lightboxCounter.textContent = `${state.lightboxIndex + 1} / ${state.candidates.length}`;
+    if (dom.lightboxPrevBtn) dom.lightboxPrevBtn.disabled = state.lightboxIndex <= 0;
+    if (dom.lightboxNextBtn) dom.lightboxNextBtn.disabled = state.lightboxIndex >= state.candidates.length - 1;
+  }
+
+  if (dom.viewRosterSheetBtn) {
+    dom.viewRosterSheetBtn.addEventListener('click', openRosterSheetLightbox);
+  }
+  const closeLbBtn = document.getElementById('closeLightboxBtn');
+  if (closeLbBtn) {
+    closeLbBtn.addEventListener('click', closeAvatarLightbox);
+  }
+  if (dom.avatarLightbox) {
+    dom.avatarLightbox.addEventListener('click', (e) => {
+      if (e.target === dom.avatarLightbox) closeAvatarLightbox();
+    });
+  }
+  if (dom.lightboxPrevBtn) {
+    dom.lightboxPrevBtn.addEventListener('click', () => {
+      if (state.lightboxIndex > 0) {
+        state.lightboxIndex -= 1;
+        renderLightboxContent();
+      }
+    });
+  }
+  if (dom.lightboxNextBtn) {
+    dom.lightboxNextBtn.addEventListener('click', () => {
+      if (state.lightboxIndex < state.candidates.length - 1) {
+        state.lightboxIndex += 1;
+        renderLightboxContent();
+      }
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (!dom.avatarLightbox || !dom.avatarLightbox.classList.contains('open')) return;
+    if (e.key === 'Escape') {
+      closeAvatarLightbox();
+    } else if (!state.lightboxSheetMode && e.key === 'ArrowLeft' && state.lightboxIndex > 0) {
+      state.lightboxIndex -= 1;
+      renderLightboxContent();
+    } else if (!state.lightboxSheetMode && e.key === 'ArrowRight' && state.lightboxIndex < state.candidates.length - 1) {
+      state.lightboxIndex += 1;
+      renderLightboxContent();
+    }
+  });
+
+  function classifyHexColor(hex) {
+    const cleaned = (hex || '').trim().replace(/^#/, '');
+    let r = 180, g = 180, b = 180;
+    if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+      r = parseInt(cleaned.slice(0, 2), 16);
+      g = parseInt(cleaned.slice(2, 4), 16);
+      b = parseInt(cleaned.slice(4, 6), 16);
+    }
+    const rf = r / 255, gf = g / 255, bf = b / 255;
+    const maxC = Math.max(rf, gf, bf), minC = Math.min(rf, gf, bf);
+    const delta = maxC - minC;
+    const sat = maxC > 1e-6 ? delta / maxC : 0;
+    const val = maxC;
+    let hue = 0;
+    if (delta > 1e-6) {
+      if (maxC === rf) hue = 60 * (((gf - bf) / delta) % 6);
+      else if (maxC === gf) hue = 60 * (((bf - rf) / delta) + 2);
+      else hue = 60 * (((rf - gf) / delta) + 4);
+      if (hue < 0) hue += 360;
+    }
+    if (sat < 0.22) {
+      if (val >= 0.58) return { group: '浅色/白衣', sortKey: 1000 + (1 - val) * 100 };
+      return { group: '深色/黑灰', sortKey: 2000 + val * 100 };
+    }
+    if (hue < 36 || hue >= 335) return { group: '红橙系', sortKey: 3000 + (hue >= 335 ? hue - 360 : hue) + 30 };
+    if (hue >= 175 && hue < 260) return { group: '蓝色系', sortKey: 4000 + hue };
+    if (hue >= 36 && hue < 175) return { group: '绿黄系', sortKey: 5000 + hue };
+    return { group: '紫粉系', sortKey: 6000 + hue };
+  }
+
+  function getCandColorInfo(cand) {
+    const jHex = (cand.jersey_hex && /^#[0-9a-fA-F]{6}$/.test(cand.jersey_hex))
+      ? cand.jersey_hex
+      : (cand.color || '#9AA1AE');
+    if (cand.color_group) {
+      return {
+        group: cand.color_group,
+        sortKey: typeof cand.color_sort_key === 'number' ? cand.color_sort_key : 0,
+        swatch: jHex
+      };
+    }
+    const fb = classifyHexColor(jHex);
+    return { group: fb.group, sortKey: fb.sortKey, swatch: jHex };
+  }
+
+  document.querySelectorAll('[data-roster-sort]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.rosterSortMode = btn.dataset.rosterSort;
+      document.querySelectorAll('[data-roster-sort]').forEach(b => b.classList.toggle('active', b === btn));
+      renderCandidateList();
+    });
+  });
+
+  function renderCandidateList() {
+    const listEl = dom.candidateList;
+    listEl.innerHTML = '';
+
+    if (!state.candidates.length) {
+      listEl.innerHTML = '<div style="padding:18px 4px;font-size:13px;color:var(--ink-muted);">尚未扫描视频帧，请点击上方「全帧扫描」检测并提取全部出场球员。</div>';
+      return;
+    }
+
+    state.candidates.forEach((c, i) => { c.order = i; });
+    const validTargets = state.candidates.filter(c => c.included && !c.merge_into);
+
+    // Build ordered display indices while preserving real index in state.candidates
+    const indices = state.candidates.map((_, i) => i);
+    if (state.rosterSortMode === 'color') {
+      indices.sort((a, b) => {
+        const ca = getCandColorInfo(state.candidates[a]);
+        const cb = getCandColorInfo(state.candidates[b]);
+        return (ca.sortKey - cb.sortKey) || ((state.candidates[b].frame_count || 0) - (state.candidates[a].frame_count || 0));
+      });
+    } else if (state.rosterSortMode === 'duration') {
+      indices.sort((a, b) => (state.candidates[b].frame_count || 0) - (state.candidates[a].frame_count || 0));
+    }
+
+    const groupCounts = {};
+    if (state.rosterSortMode === 'color') {
+      for (const i of indices) {
+        const g = getCandColorInfo(state.candidates[i]).group;
+        groupCounts[g] = (groupCounts[g] || 0) + 1;
+      }
+    }
+
+    let lastGroup = null;
+    for (const idx of indices) {
+      const cand = state.candidates[idx];
+      const cInfo = getCandColorInfo(cand);
+
+      if (state.rosterSortMode === 'color' && cInfo.group !== lastGroup) {
+        lastGroup = cInfo.group;
+        const hdr = document.createElement('div');
+        hdr.className = 'color-group-header';
+        hdr.innerHTML = `<span class="jersey-swatch" style="background-color:${cInfo.swatch}"></span><span>${cInfo.group} · ${groupCounts[cInfo.group]} 人</span>`;
+        listEl.appendChild(hdr);
+      }
+
+      const row = document.createElement('div');
+      row.className = 'cand-row' + (cand.included ? '' : ' excluded');
+
+      // Clickable avatar thumbnail -> opens upscaled zoom lightbox
+      const av = document.createElement('div');
+      av.className = 'cand-avatar';
+      av.title = '点击放大查看';
+      av.setAttribute('role', 'button');
+      av.setAttribute('tabindex', '0');
+      av.setAttribute('aria-label', `放大查看 ${cand.name} 照片`);
+      av.style.color = cand.color || '#FB923C';
+      const avLabel = document.createElement('span');
+      avLabel.textContent = cand.id.toUpperCase();
+      av.appendChild(avLabel);
+      if (state.online && cand.avatar_url) {
+        const img = document.createElement('img');
+        img.alt = cand.name;
+        img.src = resolveMediaUrl(cand.avatar_url);
+        img.onload = () => { avLabel.style.display = 'none'; };
+        img.onerror = () => { img.remove(); avLabel.style.display = ''; };
+        av.appendChild(img);
+      }
+      const zoomHint = document.createElement('span');
+      zoomHint.className = 'cand-avatar-zoom';
+      zoomHint.textContent = '放大';
+      av.appendChild(zoomHint);
+
+      av.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openAvatarLightbox(idx);
+      });
+      av.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          openAvatarLightbox(idx);
+        }
+      });
+
+      const body = document.createElement('div');
+      body.className = 'cand-body';
+
+      const top = document.createElement('div');
+      top.className = 'cand-top';
+
+      const colorIn = document.createElement('input');
+      colorIn.type = 'color';
+      colorIn.className = 'color-input';
+      colorIn.value = /^#[0-9A-Fa-f]{6}$/.test(cand.color || '') ? cand.color : '#FB923C';
+      colorIn.setAttribute('aria-label', `${cand.name} 颜色`);
+      colorIn.addEventListener('input', (e) => { cand.color = e.target.value; });
+
+      const nameIn = document.createElement('input');
+      nameIn.type = 'text';
+      nameIn.className = 'cand-name-input';
+      nameIn.value = cand.name;
+      nameIn.setAttribute('aria-label', `${cand.id} 名称`);
+      nameIn.addEventListener('input', (e) => { cand.name = e.target.value; });
+
+      const meta = document.createElement('span');
+      meta.className = 'cand-meta tabular';
+      meta.textContent = `${cand.id} · ${cand.frame_count || 0} 帧 · ${(cand.duration_sec || 0).toFixed(1)}s · ${cInfo.group}`;
+
+      top.append(colorIn, nameIn, meta);
+
+      const ctrls = document.createElement('div');
+      ctrls.className = 'cand-controls';
+
+      const incLbl = document.createElement('label');
+      incLbl.className = 'include-toggle';
+      const incCb = document.createElement('input');
+      incCb.type = 'checkbox';
+      incCb.checked = cand.included !== false;
+      incCb.addEventListener('change', (e) => {
+        cand.included = e.target.checked;
+        if (!cand.included) cand.merge_into = null;
+        renderCandidateList();
+      });
+      const incTxt = document.createElement('span');
+      incTxt.textContent = cand.included ? '上场球员' : '剔除路人';
+      incLbl.append(incCb, incTxt);
+
+      // 3-tier overlap-aware merge target ranking:
+      // Tier 0: [推荐合并 · 同色系] (same color_group & overlap < 1.5s)
+      // Tier 1: [可合并] (different color_group & overlap < 1.5s)
+      // Tier 2: [慎合 · 同时在场 Xs] (overlap >= 1.5s: physically two people)
+      const getOverlapSec = (a, b) => {
+        const v1 = a.overlaps && typeof a.overlaps[b.id] === 'number' ? a.overlaps[b.id] : 0;
+        const v2 = b.overlaps && typeof b.overlaps[a.id] === 'number' ? b.overlaps[a.id] : 0;
+        return Math.max(v1, v2);
+      };
+      const getMergeTier = (tgt) => {
+        const ov = getOverlapSec(cand, tgt);
+        const same = getCandColorInfo(tgt).group === cInfo.group;
+        if (ov >= 1.5) return { tier: 2, ov, same };
+        return { tier: same ? 0 : 1, ov, same };
+      };
+
+      const sortedTargets = validTargets
+        .filter(t => t.id !== cand.id)
+        .sort((a, b) => {
+          const ta = getMergeTier(a);
+          const tb = getMergeTier(b);
+          if (ta.tier !== tb.tier) return ta.tier - tb.tier;
+          if (ta.tier === 2 && ta.ov !== tb.ov) return ta.ov - tb.ov;
+          return (a.order ?? 0) - (b.order ?? 0);
+        });
+
+      const mergeSel = document.createElement('select');
+      mergeSel.className = 'merge-select';
+      mergeSel.disabled = !cand.included;
+      mergeSel.setAttribute('aria-label', `${cand.name} 合并目标`);
+      mergeSel.add(new Option('独立保留', ''));
+      for (const tgt of sortedTargets) {
+        const info = getMergeTier(tgt);
+        let label;
+        if (info.tier === 0) {
+          label = `[推荐合并 · 同色系] 合并到 ${tgt.name} (${tgt.id})`;
+        } else if (info.tier === 1) {
+          label = `[可合并] 合并到 ${tgt.name} (${tgt.id})`;
+        } else {
+          label = `[慎合 · 同时在场 ${info.ov.toFixed(1)}s] 合并到 ${tgt.name} (${tgt.id})`;
+        }
+        mergeSel.add(new Option(label, tgt.id, false, cand.merge_into === tgt.id));
+      }
+      mergeSel.addEventListener('change', (e) => {
+        cand.merge_into = e.target.value || null;
+        renderCandidateList();
+      });
+
+      const orderWrap = document.createElement('div');
+      orderWrap.className = 'order-btns';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'order-btn';
+      upBtn.textContent = '上移 ↑';
+      upBtn.disabled = idx === 0;
+      upBtn.addEventListener('click', () => {
+        const tmp = state.candidates[idx - 1];
+        state.candidates[idx - 1] = state.candidates[idx];
+        state.candidates[idx] = tmp;
+        renderCandidateList();
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'order-btn';
+      downBtn.textContent = '下移 ↓';
+      downBtn.disabled = idx === state.candidates.length - 1;
+      downBtn.addEventListener('click', () => {
+        const tmp = state.candidates[idx + 1];
+        state.candidates[idx + 1] = state.candidates[idx];
+        state.candidates[idx] = tmp;
+        renderCandidateList();
+      });
+
+      orderWrap.append(upBtn, downBtn);
+      ctrls.append(incLbl, mergeSel, orderWrap);
+
+      body.append(top, ctrls);
+
+      // Show crisp inline warning if user selected an overlapping teammate (>= 1.5s simultaneous on court)
+      if (cand.included && cand.merge_into) {
+        const chosenTarget = state.candidates.find(t => t.id === cand.merge_into);
+        if (chosenTarget) {
+          const ov = getOverlapSec(cand, chosenTarget);
+          if (ov >= 1.5) {
+            const warn = document.createElement('div');
+            warn.className = 'overlap-warn tabular';
+            warn.textContent = `⚠️ 该两人同时在场 ${ov.toFixed(1)}s，合并可能导致 2D 追踪漂移`;
+            body.appendChild(warn);
+          }
+        }
+      }
+      row.append(av, body);
+      listEl.appendChild(row);
+    }
+  }
+
+  function renderEventEditList() {
+    const evBox = document.getElementById('eventEditList');
+    evBox.innerHTML = '';
+    for (const ev of state.analysis?.events || []) {
+      const row = document.createElement('div');
+      row.className = 'hairline-row tabular';
+      row.innerHTML = `
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <strong style="color:var(--accent-hover)">${ev.type}</strong> ${fmtTime(ev.t)} · ${ev.description || ev.player_id}
+        </span>
+        <button type="button" class="text-action danger" data-del-ev="${ev.id}">删除</button>`;
+      evBox.appendChild(row);
+    }
+
+    evBox.querySelectorAll('[data-del-ev]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const eid = btn.dataset.delEv;
+        try {
+          if (state.online) {
+            await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/events/${encodeURIComponent(eid)}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ deleted: true })
+            });
+            state.analysis = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/telemetry`);
+          } else {
+            state.analysis.events = state.analysis.events.filter(e => e.id !== eid);
+          }
+          setReviewStatus(`已删除事件 ${eid} 并重新汇总技术统计`);
+          renderEventEditList();
+          updateUI(true);
+        } catch (err) {
+          setReviewStatus(`修改失败: ${err.message}`, 'err');
+        }
+      });
+    });
+  }
+
+  function pollJob(jobId, barEl, txtEl, onDone, onFail) {
+    const tick = async () => {
+      try {
+        const job = await apiJson(`/api/jobs/${encodeURIComponent(jobId)}`);
+        const pct = Math.round((job.progress || 0) * 100);
+        barEl.style.width = `${Math.max(8, pct)}%`;
+        txtEl.textContent = `${job.message || job.status} (${pct}%)`;
+        if (job.status === 'completed' || job.status === 'done') {
+          onDone(job);
+        } else if (job.status === 'failed') {
+          onFail(job.error || '任务失败');
+        } else {
+          setTimeout(tick, 750);
+        }
+      } catch (err) {
+        onFail(err.message);
+      }
+    };
+    setTimeout(tick, 450);
+  }
+
+  // Trigger Stage-1 Full-Frame Scan (`POST /api/projects/{id}/scan`)
+  dom.runScanBtn.addEventListener('click', async () => {
+    if (!state.online) {
+      setReviewStatus('离线演示模式已载入全部候选球员，可直接编辑后点击「确认球员并开始处理」。', 'warn');
+      return;
+    }
+    dom.runScanBtn.disabled = true;
+    dom.confirmProcessBtn.disabled = true;
+    dom.rosterJobWrap.style.display = 'flex';
+    dom.rosterJobBar.style.width = '10%';
+    dom.rosterJobText.textContent = '已提交全帧 GPU 扫描任务...';
+    setReviewStatus('');
+
+    try {
+      const { job_id } = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scoring_rule: state.scoringRule })
+      });
+      pollJob(
+        job_id,
+        dom.rosterJobBar,
+        dom.rosterJobText,
+        async () => {
+          dom.runScanBtn.disabled = false;
+          dom.confirmProcessBtn.disabled = false;
+          dom.rosterJobWrap.style.display = 'none';
+          await loadRosterAndRenderReview();
+          setReviewStatus('全帧扫描完成，请确认保留球员、合并重复轨迹并调整顺序。');
+        },
+        (errMsg) => {
+          dom.runScanBtn.disabled = false;
+          dom.confirmProcessBtn.disabled = false;
+          dom.rosterJobWrap.style.display = 'none';
+          setReviewStatus(`全帧扫描失败: ${errMsg}`, 'err');
+        }
+      );
+    } catch (err) {
+      dom.runScanBtn.disabled = false;
+      dom.confirmProcessBtn.disabled = false;
+      dom.rosterJobWrap.style.display = 'none';
+      setReviewStatus(`无法启动全帧扫描: ${err.message}`, 'err');
+    }
+  });
+
+  // Apply candidate confirmation locally in offline mode
+  function applyCandidatesOffline() {
+    const byId = new Map(state.candidates.map(c => [c.id, c]));
+    const resolveTarget = (id) => {
+      let cur = id;
+      const seen = new Set();
+      while (true) {
+        if (seen.has(cur)) return null;
+        seen.add(cur);
+        const c = byId.get(cur);
+        if (!c || !c.included) return null;
+        if (!c.merge_into || c.merge_into === cur) return cur;
+        cur = c.merge_into;
+      }
+    };
+    const map = new Map();
+    for (const c of state.candidates) {
+      const tgt = resolveTarget(c.id);
+      if (tgt) map.set(c.id, tgt);
+    }
+    const kept = state.candidates
+      .filter(c => c.included && !c.merge_into)
+      .sort((a, b) => a.order - b.order);
+    const keptSet = new Set(kept.map(c => c.id));
+
+    state.analysis.players = kept.map(c => ({ id: c.id, name: c.name, color: c.color, avatar_path: c.avatar_path || null }));
+    for (const g of state.analysis.games) {
+      const s = new Set();
+      g.roster = (g.roster || []).map(pid => map.get(pid)).filter(pid => pid && keptSet.has(pid) && !s.has(pid) && s.add(pid));
+    }
+    state.analysis.events = (state.analysis.events || [])
+      .map(ev => ({ ...ev, player_id: map.get(ev.player_id) }))
+      .filter(ev => ev.player_id && keptSet.has(ev.player_id));
+    for (const fr of state.analysis.frames) {
+      const s = new Set();
+      fr.players = fr.players
+        .map(fp => ({ ...fp, id: map.get(fp.id) }))
+        .filter(fp => fp.id && keptSet.has(fp.id) && !s.has(fp.id) && s.add(fp.id));
+      if (fr.ball && fr.ball.owner) {
+        const tgt = map.get(fr.ball.owner);
+        fr.ball.owner = (tgt && keptSet.has(tgt)) ? tgt : null;
+      }
+    }
+    if (state.selectedPlayerId && !keptSet.has(state.selectedPlayerId)) {
+      state.selectedPlayerId = null;
+    }
+  }
+
+  // Primary CTA: Confirm Players & Process (`POST /api/projects/{id}/process`)
+  dom.confirmProcessBtn.addEventListener('click', async () => {
+    state.candidates.forEach((c, idx) => { c.order = idx; });
+    const keptCount = state.candidates.filter(c => c.included && !c.merge_into).length;
+    if (keptCount === 0) {
+      setReviewStatus('请至少保留 1 名上场球员后再开始处理。', 'err');
+      return;
+    }
+
+    if (!state.online) {
+      applyCandidatesOffline();
+      updateUI(true);
+      switchMode('preview');
+      return;
+    }
+
+    dom.confirmProcessBtn.disabled = true;
+    dom.runScanBtn.disabled = true;
+    dom.rosterJobWrap.style.display = 'flex';
+    dom.rosterJobBar.style.width = '18%';
+    dom.rosterJobText.textContent = '正在应用球员排布并生成统计...';
+    setReviewStatus('');
+
+    try {
+      const res = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/process`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          candidates: state.candidates,
+          scoring_rule: state.scoringRule,
+          focus_player_id: state.selectedPlayerId,
+          auto_render: false
+        })
+      });
+
+      const finish = async () => {
+        state.analysis = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/telemetry`);
+        dom.confirmProcessBtn.disabled = false;
+        dom.runScanBtn.disabled = false;
+        dom.rosterJobWrap.style.display = 'none';
+        if (state.selectedPlayerId && !state.analysis.players.some(p => p.id === state.selectedPlayerId)) {
+          state.selectedPlayerId = null;
+        }
+        updateUI(true);
+        switchMode('preview');
+      };
+
+      if (res.status === 'done' || res.status === 'completed' || !res.job_id) {
+        await finish();
+      } else {
+        pollJob(
+          res.job_id,
+          dom.rosterJobBar,
+          dom.rosterJobText,
+          finish,
+          (errMsg) => {
+            dom.confirmProcessBtn.disabled = false;
+            dom.runScanBtn.disabled = false;
+            dom.rosterJobWrap.style.display = 'none';
+            setReviewStatus(`处理失败: ${errMsg}`, 'err');
+          }
+        );
+      }
+    } catch (err) {
+      dom.confirmProcessBtn.disabled = false;
+      dom.runScanBtn.disabled = false;
+      dom.rosterJobWrap.style.display = 'none';
+      setReviewStatus(`提交处理失败: ${err.message}`, 'err');
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Multi-Segment Split & Multi-Clip Stats Merge Modal
+  // -------------------------------------------------------------------------
+  function renderMergeCheckList() {
+    if (!dom.mergeProjectCheckList) return;
+    dom.mergeProjectCheckList.innerHTML = '';
+    const withTel = state.projects.filter(p => p.has_telemetry !== false);
+    if (!withTel.length) {
+      dom.mergeProjectCheckList.innerHTML = '<div style="padding:10px 0;font-size:13px;color:var(--ink-muted);">暂无已完成统计的项目可合并。</div>';
+      return;
+    }
+    for (const p of withTel) {
+      const lbl = document.createElement('label');
+      lbl.className = 'check-project-row';
+      const checked = p.project_id === state.projectId || Boolean(p.parent_project_id);
+      const segNote = p.segment_index ? `片段 ${p.segment_index}` : p.project_id;
+      lbl.innerHTML = `
+        <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <input type="checkbox" value="${p.project_id}" ${checked ? 'checked' : ''} />
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name || p.project_id}</span>
+        </span>
+        <span class="cand-meta tabular">${segNote}</span>`;
+      dom.mergeProjectCheckList.appendChild(lbl);
+    }
+  }
+
+  function renderDetectedSegments(segments) {
+    if (!dom.detectedSegmentsList) return;
+    dom.detectedSegmentsList.innerHTML = '';
+    if (!segments.length) return;
+    for (const s of segments) {
+      const row = document.createElement('div');
+      row.className = 'hairline-row tabular';
+      const reason = s.reason === 'camera_cut' ? '镜头切换' : '初始机位';
+      row.innerHTML = `
+        <span><strong>片段 ${s.index}</strong> · ${fmtTime(s.start_sec)} 至 ${fmtTime(s.end_sec)}</span>
+        <span class="cand-meta">${Number(s.duration_sec || 0).toFixed(1)}s · ${reason}</span>`;
+      dom.detectedSegmentsList.appendChild(row);
+    }
+  }
+
+  if (dom.openSplitMergeBtn && dom.segmentMergeModal) {
+    dom.openSplitMergeBtn.addEventListener('click', () => {
+      state.detectedSegments = [];
+      if (dom.detectedSegmentsList) dom.detectedSegmentsList.innerHTML = '';
+      if (dom.splitChildrenList) dom.splitChildrenList.innerHTML = '';
+      if (dom.splitResultBox) dom.splitResultBox.style.display = 'none';
+      if (dom.mergeStatusBox) dom.mergeStatusBox.style.display = 'none';
+      if (dom.mergedReportBox) dom.mergedReportBox.style.display = 'none';
+      if (dom.detectSegSummary) dom.detectSegSummary.textContent = `当前项目: ${state.projectId}`;
+      renderMergeCheckList();
+      dom.segmentMergeModal.classList.add('open');
+    });
+  }
+
+  const closeSmBtn = document.getElementById('closeSplitMergeBtn');
+  if (closeSmBtn && dom.segmentMergeModal) {
+    closeSmBtn.addEventListener('click', () => dom.segmentMergeModal.classList.remove('open'));
+  }
+  if (dom.segmentMergeModal) {
+    dom.segmentMergeModal.addEventListener('click', (e) => {
+      if (e.target === dom.segmentMergeModal) dom.segmentMergeModal.classList.remove('open');
+    });
+  }
+
+  document.querySelectorAll('[data-sm-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.smTab;
+      document.querySelectorAll('[data-sm-tab]').forEach(b => b.classList.toggle('active', b === btn));
+      document.getElementById('smPaneSplit').classList.toggle('active', tab === 'split');
+      document.getElementById('smPaneMerge').classList.toggle('active', tab === 'merge');
+      if (tab === 'merge') renderMergeCheckList();
+    });
+  });
+
+  if (dom.detectSegmentsBtn) {
+    dom.detectSegmentsBtn.addEventListener('click', async () => {
+      if (!state.online) {
+        dom.splitResultBox.className = 'notice-strip warn';
+        dom.splitResultBox.textContent = '离线模式不支持镜头检测，请连接本地 FastAPI 服务后操作。';
+        dom.splitResultBox.style.display = 'flex';
+        return;
+      }
+      dom.detectSegmentsBtn.disabled = true;
+      dom.detectSegSummary.textContent = '正在分析镜头切换...';
+      dom.splitResultBox.style.display = 'none';
+      try {
+        const res = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/detect-segments`, { method: 'POST' });
+        state.detectedSegments = Array.isArray(res.segments) ? res.segments : [];
+        state.detectedDurationSec = Number(res.duration_sec || 0);
+        dom.detectSegSummary.textContent = `共检测到 ${state.detectedSegments.length} 个片段 (总长 ${fmtTime(state.detectedDurationSec)})`;
+        renderDetectedSegments(state.detectedSegments);
+        if (state.detectedSegments.length > 1) {
+          const cuts = state.detectedSegments.slice(1).map(s => Number(s.start_sec).toFixed(1));
+          dom.cutPointsInput.value = cuts.join(', ');
+        } else {
+          dom.cutPointsInput.value = '';
+        }
+      } catch (err) {
+        dom.splitResultBox.className = 'notice-strip err';
+        dom.splitResultBox.textContent = `检测分段失败: ${err.message}`;
+        dom.splitResultBox.style.display = 'flex';
+        dom.detectSegSummary.textContent = '检测失败';
+      } finally {
+        dom.detectSegmentsBtn.disabled = false;
+      }
+    });
+  }
+
+  if (dom.runSplitBtn) {
+    dom.runSplitBtn.addEventListener('click', async () => {
+      if (!state.online) {
+        dom.splitResultBox.className = 'notice-strip warn';
+        dom.splitResultBox.textContent = '离线模式无法拆分视频，请先启动本地 FastAPI 服务。';
+        dom.splitResultBox.style.display = 'flex';
+        return;
+      }
+      dom.runSplitBtn.disabled = true;
+      dom.splitResultBox.style.display = 'none';
+      dom.splitChildrenList.innerHTML = '';
+
+      // Parse manual cut points if provided
+      const rawCuts = (dom.cutPointsInput?.value || '').trim();
+      let payload = {};
+      if (rawCuts) {
+        const dur = state.detectedDurationSec || state.analysis?.meta?.duration_sec || (isFinite(dom.video.duration) ? dom.video.duration : 0);
+        const pts = rawCuts
+          .split(/[,，\s]+/)
+          .map(s => parseFloat(s))
+          .filter(v => Number.isFinite(v) && v > 0 && (!dur || v < dur))
+          .sort((a, b) => a - b);
+        if (pts.length > 0 && dur > 0) {
+          const bounds = [0, ...pts, dur];
+          const segs = [];
+          for (let i = 0; i < bounds.length - 1; i++) {
+            if (bounds[i + 1] - bounds[i] >= 1.0) {
+              segs.push({ start_sec: +bounds[i].toFixed(2), end_sec: +bounds[i + 1].toFixed(2) });
+            }
+          }
+          if (segs.length > 0) payload = { segments: segs };
+        }
+      } else if (state.detectedSegments.length > 0) {
+        payload = {
+          segments: state.detectedSegments.map(s => ({ start_sec: s.start_sec, end_sec: s.end_sec }))
+        };
+      }
+
+      try {
+        const res = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/split`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const children = Array.isArray(res.child_projects) ? res.child_projects : [];
+
+        const projResp = await apiJson('/api/projects').catch(() => []);
+        const projList = Array.isArray(projResp) ? projResp : (projResp?.projects || []);
+        if (projList.length) state.projects = projList;
+        renderProjectSelect();
+        renderMergeCheckList();
+
+        dom.splitResultBox.className = 'notice-strip';
+        dom.splitResultBox.textContent = `已拆分为 ${children.length} 个独立项目，点击下方可直接进入标定。`;
+        dom.splitResultBox.style.display = 'flex';
+
+        for (const ch of children) {
+          const row = document.createElement('div');
+          row.className = 'hairline-row';
+          row.innerHTML = `
+            <span><strong>${ch.name || ch.project_id}</strong></span>
+            <button type="button" class="text-action accent">进入标定 →</button>`;
+          row.querySelector('button').addEventListener('click', async () => {
+            dom.segmentMergeModal.classList.remove('open');
+            state.projectId = ch.project_id;
+            renderProjectSelect();
+            await loadProject(ch.project_id);
+            await loadFrame0Image(ch.project_id);
+            switchMode('calibrate');
+          });
+          dom.splitChildrenList.appendChild(row);
+        }
+      } catch (err) {
+        dom.splitResultBox.className = 'notice-strip err';
+        dom.splitResultBox.textContent = `拆分失败: ${err.message}`;
+        dom.splitResultBox.style.display = 'flex';
+      } finally {
+        dom.runSplitBtn.disabled = false;
+      }
+    });
+  }
+
+  if (dom.runMergeStatsBtn) {
+    dom.runMergeStatsBtn.addEventListener('click', async () => {
+      if (!state.online) {
+        dom.mergeStatusBox.className = 'notice-strip warn';
+        dom.mergeStatusBox.textContent = '离线模式无法调用合并接口，请连接本地 FastAPI 服务。';
+        dom.mergeStatusBox.style.display = 'flex';
+        return;
+      }
+      const checked = Array.from(dom.mergeProjectCheckList.querySelectorAll('input[type="checkbox"]:checked'))
+        .map(el => el.value);
+      if (checked.length === 0) {
+        dom.mergeStatusBox.className = 'notice-strip err';
+        dom.mergeStatusBox.textContent = '请至少勾选 1 个已生成统计的项目。';
+        dom.mergeStatusBox.style.display = 'flex';
+        return;
+      }
+
+      dom.runMergeStatsBtn.disabled = true;
+      dom.mergeStatusBox.style.display = 'none';
+      dom.mergedReportBox.style.display = 'none';
+      try {
+        const title = (dom.mergeSessionTitle?.value || '多段比赛合并总统计').trim();
+        const report = await apiJson('/api/sessions/merge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project_ids: checked, title })
+        });
+        renderMergedReport(report);
+      } catch (err) {
+        dom.mergeStatusBox.className = 'notice-strip err';
+        dom.mergeStatusBox.textContent = `合并统计失败: ${err.message}`;
+        dom.mergeStatusBox.style.display = 'flex';
+      } finally {
+        dom.runMergeStatsBtn.disabled = false;
+      }
+    });
+  }
+
+  function renderMergedReport(report) {
+    const box = dom.mergedReportBox;
+    if (!box) return;
+    const leaders = report.leaders || {};
+    const fmtLeader = (item) => {
+      if (!item) return '无';
+      if (typeof item === 'string') return item;
+      const name = item.name || item.player_name || item.id || '无';
+      const val = item.value != null ? ` (${item.value})` : (item.points != null ? ` (${item.points}分)` : '');
+      return `${name}${val}`;
+    };
+
+    const lb = Array.isArray(report.leaderboard) ? report.leaderboard : [];
+    const games = Array.isArray(report.games) ? report.games : [];
+
+    let rowsHtml = '';
+    for (const row of lb) {
+      rowsHtml += `
+        <tr class="tabular">
+          <td><strong>${row.name || row.player_id}</strong></td>
+          <td>${row.games_played ?? row.clips_played ?? '-'}</td>
+          <td style="color:var(--accent-hover);font-weight:800;">${row.points ?? 0}</td>
+          <td>${row.rebounds ?? 0}</td>
+          <td>${row.assists ?? 0}</td>
+        </tr>`;
+    }
+
+    let gamesHtml = '';
+    for (const g of games) {
+      const gTitle = g.label || `第 ${g.index || g.game_index || 1} 场`;
+      const clipName = g.clip_name || g.project_name || g.project_id || '';
+      const statsObj = g.stats || {};
+      const summary = Object.values(statsObj)
+        .filter(s => (s.points || 0) > 0 || (s.rebounds || 0) > 0 || (s.assists || 0) > 0)
+        .map(s => `${s.name || s.player_id} ${s.points || 0}分${s.rebounds || 0}板${s.assists || 0}助`)
+        .join(' · ') || '本场暂无得分统计';
+      gamesHtml += `
+        <div class="hairline-row tabular" style="flex-direction:column;align-items:flex-start;gap:3px;">
+          <div><strong>${gTitle}</strong> <span class="cand-meta">${clipName}</span></div>
+          <div class="cand-meta">${summary}</div>
+        </div>`;
+    }
+
+    box.innerHTML = `
+      <div class="leaders-strip tabular">
+        <div class="leader-cell"><span class="leader-role">MVP</span><span class="leader-val" style="color:var(--accent-hover)">${fmtLeader(leaders.mvp)}</span></div>
+        <div class="leader-cell"><span class="leader-role">得分王</span><span class="leader-val">${fmtLeader(leaders.top_scorer)}</span></div>
+        <div class="leader-cell"><span class="leader-role">篮板王</span><span class="leader-val">${fmtLeader(leaders.top_rebounder)}</span></div>
+        <div class="leader-cell"><span class="leader-role">助攻王</span><span class="leader-val">${fmtLeader(leaders.top_assister)}</span></div>
+      </div>
+      <table class="merge-table">
+        <thead>
+          <tr><th>球员</th><th>场次</th><th>得分</th><th>篮板</th><th>助攻</th></tr>
+        </thead>
+        <tbody>${rowsHtml || '<tr><td colspan="5" style="color:var(--ink-muted);">暂无统计数据</td></tr>'}</tbody>
+      </table>
+      ${gamesHtml ? `<div><div class="rail-heading" style="margin-bottom:4px;">各分段单场明细</div>${gamesHtml}</div>` : ''}`;
+    box.style.display = 'flex';
+  }
+
+  // -------------------------------------------------------------------------
+  // Export 9:16 MP4 Modal
+  // -------------------------------------------------------------------------
+  const exportModal = document.getElementById('exportModal');
+  document.getElementById('exportOutroRange').addEventListener('input', (e) => {
+    document.getElementById('exportOutroVal').textContent = e.target.value;
+  });
+
+  document.getElementById('openExportBtn').addEventListener('click', () => {
+    const sel = document.getElementById('exportFocusSel');
+    sel.innerHTML = '';
+    sel.add(new Option('全局视角', ''));
+    for (const p of state.analysis?.players || []) {
+      sel.add(new Option(`${p.name} (${p.id})`, p.id, false, p.id === state.selectedPlayerId));
+    }
+    document.getElementById('exportRuleSel').value = state.scoringRule;
+    document.getElementById('exportProgressWrap').style.display = 'none';
+    document.getElementById('exportResultBox').style.display = 'none';
+    exportModal.classList.add('open');
+  });
+
+  document.getElementById('closeExportBtn').addEventListener('click', () => {
+    exportModal.classList.remove('open');
+  });
+
+  document.getElementById('runExportBtn').addEventListener('click', async () => {
+    const focus_player_id = document.getElementById('exportFocusSel').value || null;
+    const scoring_rule = document.getElementById('exportRuleSel').value;
+    const outro_sec = parseFloat(document.getElementById('exportOutroRange').value);
+    const wrap = document.getElementById('exportProgressWrap');
+    const bar = document.getElementById('exportProgressBar');
+    const txt = document.getElementById('exportProgressText');
+    const resBox = document.getElementById('exportResultBox');
+
+    if (!state.analysis) {
+      resBox.className = 'notice-strip warn';
+      resBox.textContent = '当前项目尚未完成标定与全帧处理，请先完成标定和球员确认后再导出 9:16 MP4。';
+      resBox.style.display = 'flex';
+      return;
+    }
+
+    if (!state.online) {
+      resBox.className = 'notice-strip warn';
+      resBox.textContent = '当前为离线演示，请启动本地 RTX 3060 服务 (scripts/start_server.ps1) 后访问 /preview 即可导出 9:16 MP4。';
+      resBox.style.display = 'flex';
+      return;
+    }
+
+    wrap.style.display = 'flex';
+    resBox.style.display = 'none';
+    bar.style.width = '10%';
+    txt.textContent = '已提交至 RTX 3060 渲染队列...';
+
+    try {
+      const { job_id } = await apiJson(`/api/projects/${encodeURIComponent(state.projectId)}/export`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ focus_player_id, scoring_rule, outro_sec })
+      });
+
+      pollJob(
+        job_id,
+        bar,
+        txt,
+        () => {
+          const dlUrl = `${apiBase}/api/projects/${encodeURIComponent(state.projectId)}/video/export`;
+          resBox.className = 'notice-strip';
+          resBox.innerHTML = `渲染完成。<a href="${dlUrl}" target="_blank" style="color:var(--accent-hover);text-decoration:underline;margin-left:6px;">下载 9:16 MP4</a>`;
+          resBox.style.display = 'block';
+        },
+        (errMsg) => {
+          resBox.className = 'notice-strip err';
+          resBox.textContent = `渲染失败: ${errMsg}`;
+          resBox.style.display = 'block';
+        }
+      );
+    } catch (err) {
+      resBox.className = 'notice-strip err';
+      resBox.textContent = `提交导出失败: ${err.message}`;
+      resBox.style.display = 'block';
+    }
+  });
+
+  bootstrap();
+})();
+</script>
+</body>
+</html>
