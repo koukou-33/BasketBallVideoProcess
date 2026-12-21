@@ -797,6 +797,41 @@ def cmd_merge_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_shot3d(args: argparse.Namespace) -> int:
+    """Render a 3D court bullet-time shot close-up highlight (SMPL / Xbot / capsule)."""
+    from .shot_3d_closeup import ShotHighlightSpec, generate_shot_3d_closeup
+
+    video_path = Path(args.video)
+    telemetry_path = Path(args.telemetry)
+    output_path = Path(args.output)
+    if not video_path.is_file():
+        raise FileNotFoundError(f"输入视频不存在: {video_path}")
+    if not telemetry_path.is_file():
+        raise FileNotFoundError(f"分析结果 telemetry.json 不存在: {telemetry_path}")
+
+    res = generate_shot_3d_closeup(
+        ShotHighlightSpec(
+            video_path=video_path,
+            telemetry_path=telemetry_path,
+            output_path=output_path,
+            event_id=args.event_id,
+            focus_player_id=args.focus_player,
+            t_release=args.t_release,
+            t_swish=args.t_swish,
+            layout=args.layout,
+            body_model=args.body_model,
+            use_nvenc=not args.no_nvenc,
+        )
+    )
+    print(f"[shot3d] 3D 进球特写生成完成: {res['output_path']}")
+    print(
+        f"  球员={res['shooter']} | +{res['points']}分 | 打板={res['is_bank_shot']} | "
+        f"距离={res['distance_m']}m | 弧顶={res['apex_z_m']}m | 入筐角={res['entry_deg']}° | "
+        f"时长={res['duration_sec']}s"
+    )
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Argument Parser
 # ---------------------------------------------------------------------------
@@ -978,6 +1013,33 @@ def build_parser() -> argparse.ArgumentParser:
         help="可选姓名映射（可多次指定），格式 旧名=新名，如 --alias 老张=张哥",
     )
     p_merge.set_defaults(func=cmd_merge_stats)
+
+    # 10. shot3d (3D court modeling & SMPL/Xbot bullet-time shot close-up highlight)
+    p_3d = sub.add_parser(
+        "shot3d",
+        help="基于单次进球生成 3D 球场建模 + SMPL/素模人体子弹时间特写（支持 9:16 上下同屏与自动打板识别）",
+    )
+    p_3d.add_argument("--video", required=True, help="原始半场视频路径")
+    p_3d.add_argument("--telemetry", required=True, help="分析结果 telemetry.json 路径")
+    p_3d.add_argument("--output", required=True, help="输出 3D 特写 MP4 路径")
+    p_3d.add_argument("--event-id", default=None, help="指定进球事件 ID (如 ev_0005；留空则取首个匹配进球)")
+    p_3d.add_argument("--focus-player", default=None, help="聚焦球员 ID (如 p4)")
+    p_3d.add_argument("--t-release", type=float, default=None, help="可选手动微调出手时刻(秒)")
+    p_3d.add_argument("--t-swish", type=float, default=None, help="可选手动微调入网时刻(秒)")
+    p_3d.add_argument(
+        "--layout",
+        choices=["split_9x16", "cut_16x9"],
+        default="split_9x16",
+        help="排版模式：split_9x16 上下同屏同步(默认) 或 cut_16x9 四幕电影转场",
+    )
+    p_3d.add_argument(
+        "--body-model",
+        choices=["smpl", "xbot", "capsule"],
+        default="smpl",
+        help="3D 人体模型：smpl(单目真实6890顶点SMPL，默认) / xbot(67骨骼雕塑素模) / capsule(轻量几何)",
+    )
+    p_3d.add_argument("--no-nvenc", action="store_true", help="禁用 NVENC，强制使用 CPU libx264")
+    p_3d.set_defaults(func=cmd_shot3d)
 
     return parser
 

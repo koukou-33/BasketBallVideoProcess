@@ -30,6 +30,9 @@ output/
 *.pth
 *.onnx
 *.engine
+*.torchscript
+*.ckpt
+*.safetensors
 
 # Flutter / Dart build artifacts
 mobile_app/.dart_tool/

@@ -12,6 +12,7 @@
   - **右下（540×988）**：简洁单表实时技术统计（按用户确认的排布顺位展示，得分/篮板/助攻实时跳动）与底部 2 行最新事件记录。
   - **片尾 7 秒赛后汇总卡片**：`全场总数据汇总`（含 MVP / 得分王 / 篮板王 / 助攻王）+ 各场 `单场数据明细`。
 - **分析与渲染解耦**：一次 GPU 推理生成 `telemetry.json`，后续切换任意聚焦球员仅需重新渲染视频，无需重复推理。
+- **3D 建模进球特写（`shot3d`，GPU ModernGL + 单目 SMPL）**：支持对任意单次进球构建 3D FIBA 球场（还原球场配色、磨砂玻璃篮板、物理形变 3D 篮网）、自动识别**打板反弹轨迹与玻璃撞击波纹**、支持 **单目真实 6,890 顶点 SMPL 连续人体重建（`--body-model smpl`）** 与 **67 骨骼雕塑素模（`xbot`）**（聚焦球员高亮球衣/背号 + 其余球员无脸化哑光素模），一键输出 **9:16 上下同屏时间同步特写**（`split_9x16`）或 **16:9 四幕电影转场**（`cut_16x9`）。
 
 ---
 
@@ -185,6 +186,32 @@ python -m basketball_maker.cli render `
 
 > 渲染器自动检测并优先启用 NVIDIA 硬件编码 `h264_nvenc`；若环境不支持则自动回退 `libx264`（也可通过 `--no-nvenc` 手动指定），同时自动保留原视频音轨。
 
+### 生成单个进球的 3D 建模子弹时间特写（`shot3d`）
+
+支持基于任意 `telemetry.json` 中的单次进球，输出 **9:16 上下同屏时间同步版**（上屏连续实拍慢放 + 中栏弹道里程碑进度条 + 下屏 3D 环绕/打板/篮筐特写）或 **16:9 四幕切镜版**：
+
+```powershell
+# 默认：SMPL 真实单目人体重建 + 9:16 上下同屏 + 自动识别上篮/三分与打板
+python -m basketball_maker.cli shot3d `
+  --video data\game_2026.mp4 `
+  --telemetry output\game_2026\telemetry.json `
+  --event-id ev_0005 `
+  --focus-player p4 `
+  --layout split_9x16 `
+  --body-model smpl `
+  --output output\game_2026\shot3d_layup.mp4
+
+# 轻量模式：使用内置开源 67 骨骼雕塑模型 Xbot.glb（无需下载 493MB SMPL 权重）
+python -m basketball_maker.cli shot3d `
+  --video data\game_2026.mp4 `
+  --telemetry output\game_2026\telemetry.json `
+  --event-id ev_0001 `
+  --body-model xbot `
+  --output output\game_2026\shot3d_3pt_xbot.mp4
+```
+
+> 首次使用 `--body-model smpl` 时，需将 `nlf_l_multi_0.3.2.torchscript`（约 493 MB，已加入 `.gitignore`）放入 `assets\models\` 目录（也可通过 `ensure_nlf_model()` 自动下载）；若本地无该权重，可随时切换 `--body-model xbot` 使用随仓附带的轻量 67 骨骼雕塑素模。
+
 ### 启动局域网 Web / 手机协同界面（可视化确认与排布球员）
 
 ```powershell
@@ -216,6 +243,7 @@ BasketBallVideoProcess
 │   ├── start_server.ps1            # 启动局域网 FastAPI AI 服务与交互预览
 │   ├── build_ball_dataset.py       # 篮球微调数据集构建辅助脚本
 │   └── train_ball_model.py         # 篮球专用 YOLO 权重微调脚本
+├── assets\models\                  # 内置开源 3D 运动素模 (Xbot.glb) 与 SMPL 拓扑面片 (smpl_faces.npy)
 ├── mobile_app\                     # Flutter 3.x 跨平台端与零安装 Web 预览 (web_preview/)
 ├── src\basketball_maker\
 │   ├── schema.py                   # 统一数据契约 (AnalysisResult 等)
@@ -227,7 +255,10 @@ BasketBallVideoProcess
 │   ├── analytics.py                # One-Euro 滤波、防幽灵遮挡补帧、2/3 分精准判分与助攻/篮板状态机
 │   ├── synthetic_demo.py           # 24 秒双场次合成半场篮球示例生成器（含斜角视角）
 │   ├── renderer_9x16.py            # 1080×1920 9:16 广播级分屏合成器（含分界线弹跳篮球进度条）
+│   ├── shot_3d_closeup.py          # GPU ModernGL 3D 球场建模、自动打板反弹与 9:16 上下同屏特写
+│   ├── smpl_reconstructor.py       # 单目 6,890 顶点 SMPL 连续人体网格重建与片元服装着色器
+│   ├── rigged_athlete.py           # Mixamo 67 骨骼 GLB 载入、GPU 四骨骼蒙皮与 YOLO11-Pose 驱动
 │   ├── server.py                   # FastAPI 局域网 AI 服务
-│   └── cli.py                      # 统一命令行入口 (demo / calibrate / scan / process / split / merge-stats / analyze / render / run)
+│   └── cli.py                      # 统一命令行入口 (demo / calibrate / scan / process / split / merge-stats / analyze / render / run / shot3d)
 └── tests\                          # 单元与端到端自动化测试
 ```
