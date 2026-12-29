@@ -23,7 +23,17 @@
 
 ---
 
-## 方式二：构建运行原生 Flutter 3.x App（Android / iOS / Windows）
+## 方式二：直接下载 GitHub Actions 云端自动构建的 Android APK（推荐，免本机装 SDK）
+
+仓库已内置 [.github/workflows/build_apk.yml](../.github/workflows/build_apk.yml) 与 [scripts/patch_android_manifest.py](../scripts/patch_android_manifest.py)（自动补齐局域网 HTTP 明文权限 `usesCleartextTraffic="true"` 与视频读取权限）：
+
+1. 在 GitHub 打开仓库 **Actions -> Build Android APK**（每次修改 `mobile_app/` 推送到 `main` 自动触发，也可点击 **Run workflow** 手动触发）。
+2. 等待约 3–5 分钟构建完成后，在页面底部的 **Artifacts** 下载 **`BasketballVideoMaker-android-release`**，解压即得可安装的 `app-release.apk`。
+3. 电脑运行 `.\scripts\start_server.ps1`，手机安装 APK 并连同一 Wi-Fi，在首页顶部填入电脑局域网 IP（如 `http://192.168.x.x:8000`）即可使用（含斜拍标定、球员合并、9:16 分屏导出与 **3D 球场进球特写**）。
+
+---
+
+## 方式三：本机构建运行原生 Flutter 3.x App（Android / iOS / Windows）
 
 > 本机检查结果：当前 Windows 电脑尚未安装 Flutter SDK。按以下步骤安装后即可一键构建运行。
 

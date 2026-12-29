@@ -1,0 +1,63 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile_app/**"
+      - "scripts/patch_android_manifest.py"
+      - ".github/workflows/build_apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter 3.24 (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform scaffolding
+        working-directory: mobile_app
+        run: |
+          flutter create . --platforms=android --org com.basketballmaker --project-name basketball_video_maker
+
+      - name: Patch AndroidManifest for LAN HTTP & gallery permissions
+        run: |
+          python3 scripts/patch_android_manifest.py mobile_app
+
+      - name: Install Flutter dependencies
+        working-directory: mobile_app
+        run: flutter pub get
+
+      - name: Analyze & run Flutter unit tests
+        working-directory: mobile_app
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
+      - name: Build release Android APK
+        working-directory: mobile_app
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BasketballVideoMaker-android-release
+          path: mobile_app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

@@ -173,6 +173,22 @@ class _SplitPreviewScreenState extends State<SplitPreviewScreen>
     );
   }
 
+  void _showShot3DSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BroadcastColors.surfacePanel,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
+      builder: (_) => _Shot3DHighlightSheet(
+        project: widget.project,
+        analysis: _analysis,
+        initialFocusPlayerId: _selectedPlayerId,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final frame = _analysis.interpolateFrame(_currentTime);
@@ -224,6 +240,17 @@ class _SplitPreviewScreenState extends State<SplitPreviewScreen>
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: BroadcastColors.textSecondary,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _showShot3DSheet,
+            child: const Text(
+              '3D特写',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: BroadcastColors.accentOrange,
               ),
             ),
           ),
@@ -981,6 +1008,250 @@ class _ExportMp4SheetState extends State<_ExportMp4Sheet> {
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
             child: Text(_isExporting ? 'RTX 3060 渲染中...' : '导出 9:16 视频'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Shot3DHighlightSheet extends StatefulWidget {
+  const _Shot3DHighlightSheet({
+    required this.project,
+    required this.analysis,
+    required this.initialFocusPlayerId,
+  });
+
+  final ProjectSummary project;
+  final AnalysisResult analysis;
+  final String? initialFocusPlayerId;
+
+  @override
+  State<_Shot3DHighlightSheet> createState() => _Shot3DHighlightSheetState();
+}
+
+class _Shot3DHighlightSheetState extends State<_Shot3DHighlightSheet> {
+  String? _eventId;
+  String _bodyModel = 'smpl';
+  String _layout = 'split_9x16';
+  bool _isRunning = false;
+  JobStatus? _job;
+  String? _error;
+  StreamSubscription<JobStatus>? _sub;
+
+  List<GameEvent> get _scoreEvents => widget.analysis.events
+      .where((e) => e.type.toUpperCase() == 'SCORE')
+      .toList();
+
+  @override
+  void initState() {
+    super.initState();
+    final scores = _scoreEvents;
+    if (scores.isNotEmpty) {
+      if (widget.initialFocusPlayerId != null) {
+        final match = scores.where(
+          (e) => e.playerId == widget.initialFocusPlayerId,
+        );
+        _eventId = match.isNotEmpty ? match.first.id : scores.first.id;
+      } else {
+        _eventId = scores.first.id;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  String _formatSec(double sec) {
+    final s = sec.round();
+    final mm = (s ~/ 60).toString().padLeft(2, '0');
+    final ss = (s % 60).toString().padLeft(2, '0');
+    return '$mm:$ss';
+  }
+
+  Future<void> _startShot3D() async {
+    final api = context.read<ApiClient>();
+    if (!api.isConnected || widget.project.isOfflineDemo) {
+      setState(() {
+        _error = '当前为离线模式，请先连接局域网 RTX 3060 电脑以生成 3D 球场特写视频。';
+      });
+      return;
+    }
+    if (_eventId == null) {
+      setState(() => _error = '当前项目中没有检测到得分事件。');
+      return;
+    }
+
+    GameEvent? chosen;
+    for (final e in _scoreEvents) {
+      if (e.id == _eventId) {
+        chosen = e;
+        break;
+      }
+    }
+
+    setState(() {
+      _isRunning = true;
+      _error = null;
+    });
+    try {
+      final jobId = await api.startShot3D(
+        widget.project.projectId,
+        eventId: _eventId,
+        focusPlayerId: chosen?.playerId ?? widget.initialFocusPlayerId,
+        layout: _layout,
+        bodyModel: _bodyModel,
+      );
+      _sub?.cancel();
+      _sub = api.pollJob(jobId).listen(
+        (status) {
+          if (!mounted) return;
+          setState(() {
+            _job = status;
+            if (status.isFinished) _isRunning = false;
+            if (status.isFailed) _error = status.error ?? '3D 特写生成失败';
+          });
+        },
+        onError: (Object err) {
+          if (!mounted) return;
+          setState(() {
+            _isRunning = false;
+            _error = '轮询任务失败: $err';
+          });
+        },
+      );
+    } catch (e) {
+      setState(() {
+        _isRunning = false;
+        _error = '触发 3D 特写失败: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<ApiClient>();
+    final scores = _scoreEvents;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            '生成 3D 球场进球特写 (自动打板识别)',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: BroadcastColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (scores.isEmpty)
+            const Text(
+              '当前分析结果暂无得分事件，请先完成视频分析。',
+              style: TextStyle(
+                fontSize: 13,
+                color: BroadcastColors.textSecondary,
+              ),
+            )
+          else
+            DropdownButtonFormField<String>(
+              value: _eventId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: '选择进球回合'),
+              items: scores.map((e) {
+                final pname =
+                    widget.analysis.playerById(e.playerId)?.name ?? e.playerId;
+                final label =
+                    '${_formatSec(e.t)}  $pname  +${e.points}分 (${e.id})';
+                return DropdownMenuItem<String>(
+                  value: e.id,
+                  child: Text(label, overflow: TextOverflow.ellipsis),
+                );
+              }).toList(),
+              onChanged: (v) => setState(() => _eventId = v),
+            ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _bodyModel,
+            decoration: const InputDecoration(labelText: '3D 人体模型'),
+            items: const [
+              DropdownMenuItem(
+                value: 'smpl',
+                child: Text('SMPL 单目真实人体重建 (推荐 · 高亮主角+无脸素模)'),
+              ),
+              DropdownMenuItem(
+                value: 'xbot',
+                child: Text('Xbot 67骨骼雕塑素模 (轻快免大权重)'),
+              ),
+              DropdownMenuItem(
+                value: 'capsule',
+                child: Text('轻量几何素模 (极速)'),
+              ),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _bodyModel = v);
+            },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _layout,
+            decoration: const InputDecoration(labelText: '成片排版'),
+            items: const [
+              DropdownMenuItem(
+                value: 'split_9x16',
+                child: Text('9:16 上下同屏同步 (推荐 · 手机全屏不切镜)'),
+              ),
+              DropdownMenuItem(
+                value: 'cut_16x9',
+                child: Text('16:9 四幕电影转场 (实拍 <-> 3D环绕)'),
+              ),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _layout = v);
+            },
+          ),
+          const SizedBox(height: 14),
+          if (_job != null) ...[
+            LinearProgressIndicator(
+              value: _job!.progress,
+              color: BroadcastColors.accentOrange,
+              backgroundColor: BroadcastColors.surfaceCard,
+            ),
+            const SizedBox(height: 6),
+            SelectableText(
+              _job!.isCompleted && _job!.resultUrl != null
+                  ? '3D 特写已生成: ${api.resolveMediaUrl(_job!.resultUrl)}'
+                  : '${_job!.message} (${(_job!.progress * 100).round()}%)',
+              style: TextStyle(
+                fontSize: 13,
+                color: _job!.isCompleted
+                    ? BroadcastColors.accentEmerald
+                    : BroadcastColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (_error != null) ...[
+            Text(
+              _error!,
+              style: const TextStyle(
+                fontSize: 13,
+                color: BroadcastColors.accentCoral,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          ElevatedButton(
+            onPressed: (_isRunning || scores.isEmpty) ? null : _startShot3D,
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+            child: Text(_isRunning ? 'GPU 重建与 3D 渲染中...' : '生成 3D 进球特写'),
           ),
         ],
       ),

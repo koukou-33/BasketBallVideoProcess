@@ -180,3 +180,45 @@ def test_cli_parser_accepts_shot3d_subcommand() -> None:
     assert args.command == "shot3d"
     assert args.layout == "split_9x16"
     assert args.body_model == "smpl"
+
+
+def test_patch_android_manifest_script(tmp_path) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "patch_android_manifest",
+        "D:/Project/BasketballVideoMaker/scripts/patch_android_manifest.py",
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    manifest = tmp_path / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <application android:label="old_name">\n'
+        '    </application>\n'
+        '</manifest>\n',
+        encoding="utf-8",
+    )
+    mod.patch_android_project(tmp_path)
+    patched = manifest.read_text(encoding="utf-8")
+    assert 'android:usesCleartextTraffic="true"' in patched
+    assert 'android.permission.INTERNET' in patched
+    assert 'android.permission.READ_MEDIA_VIDEO' in patched
+    assert 'android:label="篮球AI剪辑"' in patched
+
+
+def test_server_shot3d_endpoint_validation(tmp_path) -> None:
+    from fastapi.testclient import TestClient
+    from basketball_maker.server import create_app
+
+    app = create_app(workspace_dir=tmp_path)
+    client = TestClient(app)
+    r_bad = client.post("/api/projects/demo/shot3d", json={"layout": "invalid"})
+    assert r_bad.status_code == 400
+    r_bad2 = client.post("/api/projects/demo/shot3d", json={"body_model": "invalid"})
+    assert r_bad2.status_code == 400
+    r_missing = client.get("/api/projects/demo/shot3d/not_found.mp4")
+    assert r_missing.status_code == 404

@@ -120,6 +120,16 @@ class ExportRequest(BaseModel):
     prefer_nvenc: bool = True
 
 
+class Shot3DRequest(BaseModel):
+    event_id: Optional[str] = None
+    focus_player_id: Optional[str] = None
+    layout: str = "split_9x16"
+    body_model: str = "smpl"
+    t_release: Optional[float] = None
+    t_swish: Optional[float] = None
+    prefer_nvenc: bool = True
+
+
 class ScanRequest(BaseModel):
     scoring_rule: str = "2_3_fiba"
     model_path: str = "yolo11s.pt"
@@ -2222,6 +2232,94 @@ def create_app(workspace_dir: PathLike = DEFAULT_WORKSPACE_DIR) -> FastAPI:
         thread.start()
 
         return {"job_id": job_id, "status": "queued"}
+
+    # ------------------------------------------------------------------
+    # 12b. Launch Background 3D Court Shot Close-Up Job (SMPL / Xbot)
+    # ------------------------------------------------------------------
+
+    @app.post("/api/projects/{project_id}/shot3d")
+    def generate_shot3d_project(
+        project_id: str,
+        payload: Optional[Shot3DRequest] = None,
+    ) -> dict[str, Any]:
+        req = payload or Shot3DRequest()
+        if req.layout not in ("split_9x16", "cut_16x9"):
+            raise HTTPException(status_code=400, detail=f"Invalid layout: {req.layout}")
+        if req.body_model not in ("smpl", "xbot", "capsule"):
+            raise HTTPException(status_code=400, detail=f"Invalid body_model: {req.body_model}")
+
+        proj_dir = store.get_project_dir(project_id, must_exist=True, ensure_demo=True)
+        video_path = store.find_source_video(proj_dir)
+        tpath = store.find_telemetry_path(proj_dir)
+        if video_path is None:
+            raise HTTPException(status_code=404, detail=f"No source video found for project {project_id}")
+        if tpath is None:
+            raise HTTPException(status_code=404, detail=f"No telemetry found for project {project_id}")
+
+        job = jobs.create("shot3d", project_id, message="已加入 3D 进球特写渲染队列")
+        job_id = job["job_id"]
+        safe_ev = re.sub(r"[^a-zA-Z0-9_-]", "_", req.event_id or "first")
+        out_dir = proj_dir / "shot3d"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_name = f"shot3d_{safe_ev}_{req.body_model}_{req.layout}.mp4"
+        out_path = out_dir / out_name
+
+        def _worker() -> None:
+            try:
+                jobs.update(
+                    job_id,
+                    status="running",
+                    progress=0.12,
+                    message=f"正在初始化 3D 球场与人体模型 ({req.body_model.upper()})...",
+                )
+                from .shot_3d_closeup import ShotHighlightSpec, generate_shot_3d_closeup
+
+                jobs.update(
+                    job_id,
+                    progress=0.35,
+                    message="正在重建 3D 动作、自动识别打板并渲染特写视频...",
+                )
+                res = generate_shot_3d_closeup(
+                    ShotHighlightSpec(
+                        video_path=video_path,
+                        telemetry_path=tpath,
+                        output_path=out_path,
+                        event_id=req.event_id,
+                        focus_player_id=req.focus_player_id,
+                        t_release=req.t_release,
+                        t_swish=req.t_swish,
+                        layout=req.layout,
+                        body_model=req.body_model,
+                        use_nvenc=bool(req.prefer_nvenc),
+                    )
+                )
+                jobs.update(
+                    job_id,
+                    status="completed",
+                    progress=1.0,
+                    message=f"3D 进球特写完成 ({res['shooter']} +{res['points']}分)",
+                    result_url=f"/api/projects/{project_id}/shot3d/{out_name}",
+                )
+            except Exception as exc:
+                jobs.update(
+                    job_id,
+                    status="failed",
+                    message="3D 进球特写渲染失败",
+                    error=str(exc),
+                )
+
+        thread = threading.Thread(target=_worker, name=f"shot3d-{job_id}", daemon=True)
+        thread.start()
+        return {"job_id": job_id, "status": "queued"}
+
+    @app.get("/api/projects/{project_id}/shot3d/{filename}")
+    def get_shot3d_video(project_id: str, filename: str) -> FileResponse:
+        proj_dir = store.get_project_dir(project_id, must_exist=True, ensure_demo=True)
+        safe_name = Path(filename).name
+        file_path = proj_dir / "shot3d" / safe_name
+        if not file_path.is_file():
+            raise HTTPException(status_code=404, detail=f"3D highlight not found: {safe_name}")
+        return FileResponse(path=str(file_path), media_type="video/mp4", filename=safe_name)
 
     # ------------------------------------------------------------------
     # 13. Video Streaming with HTTP Range (206 Partial Content) Support

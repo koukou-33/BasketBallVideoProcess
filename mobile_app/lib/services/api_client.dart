@@ -409,6 +409,33 @@ class ApiClient extends ChangeNotifier {
     return (data['job_id'] ?? '').toString();
   }
 
+  /// Launch background 3D court shot close-up highlight via `POST /api/projects/{id}/shot3d`.
+  Future<String> startShot3D(
+    String projectId, {
+    String? eventId,
+    String? focusPlayerId,
+    String layout = 'split_9x16',
+    String bodyModel = 'smpl',
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/projects/$projectId/shot3d'),
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'event_id': eventId,
+            'focus_player_id': focusPlayerId,
+            'layout': layout,
+            'body_model': bodyModel,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (resp.statusCode != 200 && resp.statusCode != 202) {
+      throw HttpException('启动 3D 进球特写失败 (${resp.statusCode}): ${resp.body}');
+    }
+    final data = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+    return (data['job_id'] ?? '').toString();
+  }
+
   /// Poll `GET /api/jobs/{job_id}` until completion or failure.
   Stream<JobStatus> pollJob(
     String jobId, {
