@@ -131,7 +131,8 @@ class _SplitPreviewScreenState extends State<SplitPreviewScreen>
   }
 
   void _seekTo(double sec) {
-    final clamped = sec.clamp(0.0, math.max(1.0, _analysis.meta.durationSec));
+    final clamped =
+        sec.clamp(0.0, math.max(1.0, _analysis.meta.durationSec)).toDouble();
     setState(() => _currentTime = clamped);
     if (_videoReady && _videoController != null) {
       _videoController!
