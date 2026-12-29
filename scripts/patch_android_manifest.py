@@ -39,18 +39,6 @@ def patch_android_project(mobile_app_dir: Path) -> None:
     manifest_path.write_text(xml, encoding="utf-8")
     print(f"[android] Patched {manifest_path}")
 
-    # 4. Ensure minSdk >= 21 in build.gradle / build.gradle.kts (required by video_player & image_picker)
-    for gname in ("build.gradle", "build.gradle.kts"):
-        gpath = mobile_app_dir / "android" / "app" / gname
-        if not gpath.is_file():
-            continue
-        txt = gpath.read_text(encoding="utf-8")
-        new_txt = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 21", txt)
-        new_txt = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 21", new_txt)
-        if new_txt != txt:
-            gpath.write_text(new_txt, encoding="utf-8")
-            print(f"[android] Updated minSdk=21 in {gpath}")
-
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "mobile_app"

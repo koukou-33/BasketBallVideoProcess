@@ -25,10 +25,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Flutter 3.24 (stable)
+      - name: Set up Flutter (latest stable)
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.24.5"
           channel: stable
           cache: true
 
@@ -36,6 +35,8 @@ jobs:
         working-directory: mobile_app
         run: |
           flutter create . --platforms=android --org com.basketballmaker --project-name basketball_video_maker
+          # Remove default counter template test (references non-existent MyApp)
+          rm -f test/widget_test.dart
 
       - name: Patch AndroidManifest for LAN HTTP & gallery permissions
         run: |
